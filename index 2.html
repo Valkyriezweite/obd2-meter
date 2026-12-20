@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#000000">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>OBD2メーター</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@500;600&family=Orbitron:wght@700&family=Racing+Sans+One&family=Michroma&family=Dancing+Script:wght@700&family=Dela+Gothic+One&family=Yuji+Syuku&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#030604;--panel:#07100a;--line:#143021;--ink:#b6ffcf;--sub:#4fa673;--acc:#3df08a;--warn:#ffb020;--bad:#ff4d4d;--ok:#3df08a;--trk:#123020;--nd:#9dffc0;--glow:rgba(61,240,138,.55);--field:#040a06}
+:root[data-mode=day]{color-scheme:dark;--bg:#000000;--panel:#0c0d0e;--line:#2a2d31;--ink:#ffffff;--sub:#b5bcc3;--acc:#ffffff;--warn:#ffb020;--ok:#3ddc84;--trk:#26292d;--nd:#ff5a2a;--glow:transparent;--field:#16181a}
+.trk{stroke:var(--trk)}.tk{stroke:var(--sub)}.tz{stroke:var(--ink)}.tl,.un{fill:var(--sub)}.val,.nm,.lg{fill:var(--ink)}.nd{stroke:var(--nd)}.hub{fill:var(--nd)}.nd.hot{stroke:var(--bad)}.val.hot{fill:var(--bad)}
+:root:not([data-mode=day]) .cell svg{filter:drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 7px rgba(61,240,138,.25))}
+:root:not([data-mode=day]) .cell{background:radial-gradient(circle at 50% 50%,rgba(61,240,138,.09),transparent 68%),var(--panel)}
+:root:not([data-mode=day]) .num{text-shadow:0 0 6px var(--glow)}
+body{transition:background .6s}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;overflow-x:clip}
+main{padding:6px;height:100dvh;overflow:hidden}
+html,body{height:100%}
+.num{font-family:Rajdhani,system-ui,sans-serif;font-weight:600;font-variant-numeric:tabular-nums}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=false]{color:var(--sub)}
+button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-weight:600}
+.lbl{font-size:13px;color:var(--sub)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+#dash{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:6px;height:100%}
+.cell{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;overflow:hidden}
+.cell svg{width:100%;height:100%;flex:1 1 0;min-height:0}
+#cSpd{grid-row:1/3;padding:6px}
+#cVolt{width:100%;display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:6px 10px 2px}
+#vVolt{font-size:34px}#cVolt.warn #vVolt{color:var(--warn)}
+.u{font-size:14px;color:var(--sub);margin-left:3px}
+#cMil{gap:6px;text-align:center}
+#milIcon{font-size:30px;line-height:1}
+#milTxt{font-size:18px;font-weight:600}
+#cMil.on #milIcon,#cMil.on #milTxt{color:var(--warn)}#cMil.off #milIcon,#cMil.off #milTxt{color:var(--ok)}
+@media (orientation:portrait){#dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}#cSpd{grid-row:auto;grid-column:1/3}}
+#stS{font-size:12px;color:var(--sub);min-height:1em}#stS.on{color:var(--ok)}#stS.err{color:var(--bad)}#stS.demo{color:var(--warn)}
+</style>
+<section id="dash" aria-label="メーター">
+<div class="cell" id="cSpd"><svg id="gSpd" viewBox="0 0 200 175"></svg>
+<div id="cVolt"><span class="lbl">バッテリー電圧</span><span><span id="vVolt" class="num">--</span><span class="u">V</span></span></div></div>
+<div class="cell"><svg id="gRpm" viewBox="0 0 200 175"></svg></div>
+<div class="cell"><svg id="gBst" viewBox="0 0 200 175"></svg></div>
+<div class="cell"><svg id="gTmp" viewBox="0 0 200 175"></svg></div>
+<div class="cell" id="cMil"><div class="lbl">警告灯</div><div id="stS">未接続（「設定」から接続）</div><div id="milIcon" aria-hidden="true">⚠</div><div id="milTxt">--</div><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:center"><button id="bDtc2">コードを読む</button><button id="bSet">設定</button></div></div>
+</section>
+
+<style>
+.dtc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.dtc h2{font-size:17px;margin:0 0 8px;font-weight:600}
+#mil{font-size:14px;margin:0 0 8px}
+#dList{list-style:none;margin:10px 0 0;padding:0}
+#dList li{border-top:1px solid var(--line);padding:8px 0}
+#dList b{font-family:Rajdhani,sans-serif;font-size:20px;color:var(--warn);margin-right:8px}
+.note{font-size:13px;color:var(--sub)}
+.safe{font-size:14px;color:var(--sub);border-left:3px solid var(--warn);padding:4px 0 4px 10px;margin:14px 0 0}
+</style>
+<style>
+#panel{position:fixed;inset:0;background:var(--bg);overflow-y:auto;z-index:10;padding:10px 12px 24px}
+#panel[hidden]{display:none}
+.ptop{display:flex;justify-content:space-between;align-items:center;position:sticky;top:-10px;background:var(--bg);padding:8px 0;z-index:1}
+.ptop h2{font-size:18px;margin:0;font-weight:600}
+#panel .in{max-width:900px;margin:0 auto}
+</style>
+<div id="panel" hidden role="dialog" aria-label="設定とエラーコード"><div class="in">
+<div class="ptop"><h2>設定・エラーコード</h2><button id="bClose" class="main">閉じる</button></div>
+<section class="set" aria-label="接続">
+<h2>接続</h2>
+<p style="margin:0 0 8px">状態：<span id="st">未接続</span> <span id="demoTag" style="color:var(--warn);display:none">（デモ表示中・架空の数字）</span></p>
+<div class="fonts"><button id="bCon" class="main">接続する</button><button id="bDemo">デモ表示</button><button id="bOff">切断</button><button id="bFull">全画面にする</button></div>
+<p id="msg" style="font-size:14px;color:var(--warn);margin:8px 0 0;white-space:pre-line"></p>
+<p class="note">接続できたら、この画面は自動で閉じてメーターに戻ります。「全画面にする」で、ブラウザの上下のバーを隠せます（使えない場合もあります）。</p>
+</section>
+<style>#st{color:var(--sub)}#st.on{color:var(--ok)}#st.err{color:var(--bad)}</style>
+<style>
+.set{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.set h2{font-size:17px;margin:0 0 8px;font-weight:600}
+.set label{display:block;font-size:14px;color:var(--ink);margin-bottom:4px}
+.row{display:flex;align-items:center;gap:8px}
+#kLim{width:120px;font:inherit;font-size:18px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+#kLim::placeholder{color:#5b646d}
+#kLim[aria-invalid=true]{border-color:var(--bad)}
+.fonts{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.fonts button{font-size:18px;min-width:96px}
+.fonts button[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+#mTxt{width:min(100%,260px);font:inherit;font-size:18px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}
+#mTxt::placeholder,#kLim::placeholder{color:#8a949c}
+#kErr{font-size:13px;color:var(--bad);margin:4px 0 0;min-height:1em}
+</style>
+<section class="set" aria-label="キンコン音の設定">
+<h2>キンコン音の設定</h2>
+<div class="fonts" style="margin-bottom:12px"><button id="bChime" aria-pressed="true">キンコン ON</button></div>
+<label for="kLim">鳴り始める速度（90〜130km/h）</label>
+<div class="row"><input id="kLim" type="number" inputmode="numeric" min="90" max="130" step="1" placeholder="例）100" aria-describedby="kErr"><span class="u">km/h</span></div>
+<p id="kErr" aria-live="polite"></p>
+<p class="note">この速度を超えると鳴り続け、5km/h下がると止まります。入れた数字はこのスマホが覚えておきます。</p>
+</section>
+<section class="set" aria-label="赤ゾーンの設定">
+<h2>赤ゾーンの設定</h2>
+<label for="rRpm">回転数の赤ゾーン（3000〜12000回転）</label>
+<div class="row"><input id="rRpm" class="rz" type="number" inputmode="numeric" min="3000" max="12000" step="100" placeholder="例）7700" aria-describedby="rRpmE"><span class="u">回転から赤</span></div>
+<p id="rRpmE" class="er" aria-live="polite"></p>
+<label for="rBst">ブーストの赤ゾーン（0.1〜3.0kg/cm²）</label>
+<div class="row"><input id="rBst" class="rz" type="number" inputmode="decimal" min="0.1" max="3" step="0.1" placeholder="例）0.9" aria-describedby="rBstE"><span class="u">kg/cm²から赤</span></div>
+<p id="rBstE" class="er" aria-live="polite"></p>
+<p class="note">車に合わせて変えてください。入れた時点でメーターに反映され、このスマホが覚えておきます。赤ゾーンが目盛りの外になるときは、目盛りも自動で広がります。</p>
+</section>
+<style>.rz{width:140px;font:inherit;font-size:18px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}.rz::placeholder{color:#8a949c}.rz[aria-invalid=true]{border-color:var(--bad)}.er{font-size:13px;color:var(--bad);margin:4px 0 10px;min-height:1em}</style>
+<section class="set" aria-label="メーターの文字">
+<h2>スピードメーターの文字</h2>
+<label for="mTxt">針の中心の上に入れる文字（12文字まで・空欄なら表示なし）</label>
+<input id="mTxt" type="text" maxlength="12" placeholder="例）S660" autocomplete="off">
+<p class="lbl" style="margin:12px 0 0">書体（タップで選ぶ）</p>
+<div class="fonts" id="fonts"></div>
+<p class="lbl" style="margin:12px 0 0">文字の大きさ（タップで選ぶ）</p>
+<div class="fonts" id="sizes"></div>
+<p class="lbl" style="margin:12px 0 0">メーターの数字の書体</p>
+<div class="fonts"><button type="button" id="bAll" aria-pressed="true">選んだ書体に合わせる</button></div>
+<p class="note">入れた文字・書体・大きさはこのスマホが覚えておきます。和文（漢字・ひらがな）を使うなら「太字」か「毛筆」がおすすめです。</p>
+</section>
+<section class="set" aria-label="昼と夜の画面">
+<h2>昼・夜の画面</h2>
+<p class="lbl" style="margin:0">切り替え方（タップで選ぶ）</p>
+<div class="fonts" id="modes"></div>
+<div class="row" style="margin-top:12px;flex-wrap:wrap;gap:16px">
+<div><label for="tDay">昼の画面にする時刻</label><input id="tDay" type="time" class="tm"></div>
+<div><label for="tNight">夜の画面にする時刻</label><input id="tNight" type="time" class="tm"></div>
+</div>
+<p class="note">「自動」だと、上の時刻で昼（黒地に白文字）と夜（緑のバックライト風）が切り替わります。最初は6:00と18:00にしてあります。</p>
+</section>
+<style>.tm{font:inherit;font-size:18px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}</style>
+<section class="set" id="updSec" aria-label="アプリの更新" hidden>
+<h2>アプリの更新</h2>
+<p style="margin:0 0 8px">今の版：<span id="ver"></span></p>
+<div class="fonts"><button id="bUpd">更新を探す</button><button id="bReload" hidden class="main">開き直して新しい版にする</button></div>
+<p id="updMsg" aria-live="polite" style="font-size:14px;margin:8px 0 0"></p>
+<p class="note">ふだんは保存してある版がすぐ開き、新しい版は裏で取ってきて次に開いたときに使います。すぐ新しくしたいときは、ネットにつながった状態でこのボタンを押してください。</p>
+</section>
+<section class="dtc" id="dtc" aria-label="エラーコード">
+<h2>エラーコード（警告灯の理由）</h2>
+<p id="mil" class="note">接続後に「読み取る」を押してください。</p>
+<button id="bDtc">読み取る</button>
+<ul id="dList" aria-live="polite"></ul>
+<p class="note">読み取りだけです（消去はしません）。説明は代表的なコードだけ入れています。ないものはコードでネット検索してください。</p>
+<p class="note">ブーストは「エンジンが吸う空気の圧力 − 外の気圧」で計算しています。本物のブースト計より反応が少し遅めです。</p>
+<p class="note">キンコン音の大きさは、スマホの音量で調整してください。</p>
+<p class="safe">運転中は画面を操作しないでください。見るのは停車中か、同乗者にお願いしましょう。</p>
+</section>
+</div></div>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const SVC=['0000fff0-0000-1000-8000-00805f9b34fb','0000ffe0-0000-1000-8000-00805f9b34fb','000018f0-0000-1000-8000-00805f9b34fb','e7810a71-73ae-499d-8c15-faa9aef0c3f2'];
+let dev=null,tx=null,rx=null,useNoResp=false,buf='',pending=null,running=false,isCan=true,demoT=null,lock=null,busy=false,baro=101.3;
+const fails={},enc=new TextEncoder(),dec=new TextDecoder();
+
+const GA={
+ gSpd:{n:'スピード',u:'km/h',min:0,max:180,step:20,lab:1,red:null,f:v=>Math.round(v)},
+ gRpm:{n:'回転数',u:'×1000 rpm',min:0,max:9,step:1,lab:1,red:7.7,f:v=>(v).toFixed(1)},
+ gBst:{n:'ブースト',u:'kg/cm²',min:-1,max:1.5,step:0.5,lab:1,red:0.9,zero:true,f:v=>(v>0?'+':'')+v.toFixed(2)},
+ gTmp:{n:'水温',u:'℃',min:40,max:130,step:30,lab:1,red:110,f:v=>Math.round(v)}
+};
+const A0=-225,A1=45,C=100,CY=100;
+const ang=(g,v)=>A0+(Math.min(g.max,Math.max(g.min,v))-g.min)/(g.max-g.min)*(A1-A0);
+const pt=(a,r)=>[(C+r*Math.cos(a*Math.PI/180)).toFixed(1),(CY+r*Math.sin(a*Math.PI/180)).toFixed(1)];
+const arc=(a,b,r)=>{const[p,q]=pt(a,r),[s,t]=pt(b,r);return`M${p} ${q}A${r} ${r} 0 ${b-a>180?1:0} 1 ${s} ${t}`};
+let redRpm=7700,redBst=0.9;
+try{const a=+localStorage.getItem('obdRedRpm'),b=parseFloat(localStorage.getItem('obdRedBst'));if(a>=3000&&a<=12000)redRpm=a;if(b>=0.1&&b<=3)redBst=b}catch(e){}
+function cfgRed(){GA.gRpm.red=redRpm/1000;GA.gRpm.max=Math.max(9,Math.ceil(redRpm/1000)+1);GA.gBst.red=redBst;GA.gBst.max=Math.max(1.5,Math.ceil((redBst+0.3)*2)/2);GA.gBst.step=GA.gBst.max>2?1:0.5}
+cfgRed();
+function build(id){
+ const g=GA[id];let s=`<path class="trk" d="${arc(A0,A1,84)}" stroke-width="6" fill="none"/>`;
+ if(g.red!=null)s+=`<path d="${arc(ang(g,g.red),A1,84)}" stroke="#ff4d4d" stroke-width="6" fill="none"/>`;
+ const sub=g.step/2;
+ for(let v=g.min;v<=g.max+1e-9;v+=sub){const major=Math.abs(((v-g.min)/g.step)-Math.round((v-g.min)/g.step))<1e-6,a=ang(g,v),[x1,y1]=pt(a,82),[x2,y2]=pt(a,major?70:76);
+  s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${g.zero&&Math.abs(v)<1e-9?'tz':'tk'}" stroke-width="${major?2.5:1.5}"/>`;
+  if(major){const[lx,ly]=pt(a,57);s+=`<text x="${lx}" y="${(+ly+5).toFixed(1)}" text-anchor="middle" class="tl gf" data-s="14" font-size="14" font-weight="600">${(g.zero&&v>0?'+':'')+(+v.toFixed(1))}</text>`}}
+ s+=`<line id="${id}N" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" class="nd" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg);transition:transform .3s"/>`;
+ s+=`<circle cx="${C}" cy="${CY}" r="7" class="hub"/>`;
+ s+=`<text id="${id}V" x="${C}" y="142" text-anchor="middle" class="val gf" data-s="30" font-size="30" font-weight="600">--</text>`;
+ s+=`<text x="${C}" y="158" text-anchor="middle" font-size="11" class="un">${g.u}</text><text x="${C}" y="174" text-anchor="middle" font-size="13" class="nm">${g.n}</text>`;
+ const el=$(id);el.innerHTML=s;el.setAttribute('role','img');el.setAttribute('aria-label',g.n);
+}
+for(const id in GA)build(id);
+function setG(id,v){
+ const g=GA[id],n=$(id+'N'),t=$(id+'V');
+ if(v==null){t.textContent='--';n.style.transform=`rotate(${A0}deg)`;n.classList.remove('hot');t.classList.remove('hot');return}
+ t.textContent=g.f(v);n.style.transform=`rotate(${ang(g,v)}deg)`;
+ const hot=g.red!=null&&v>=g.red;n.classList.toggle('hot',hot);t.classList.toggle('hot',hot);
+}
+
+const DTC={P0101:'エアフロセンサー（吸入空気量）の範囲・性能異常',P0113:'吸気温センサー 高入力',P0117:'水温センサー 低入力',P0118:'水温センサー 高入力',P0128:'サーモスタット不良の疑い（水温が上がりにくい）',P0171:'燃料が薄い（バンク1）',P0172:'燃料が濃い（バンク1）',P0300:'複数気筒・不特定の失火',P0335:'クランク角センサー回路の異常',P0340:'カム角センサー回路の異常',P0401:'EGR流量不足',P0420:'触媒の効率低下（バンク1）',P0430:'触媒の効率低下（バンク2）',P0440:'燃料蒸発ガス（エバポ）系の異常',P0442:'エバポ系の小さなもれ',P0455:'エバポ系の大きなもれ（給油キャップの閉め忘れなど）',P0500:'車速センサーの異常',P0505:'アイドル回転制御系の異常',P0562:'システム電圧が低い',P0563:'システム電圧が高い',P0700:'変速機制御系の異常',U0100:'エンジンコンピューターとの通信途絶'};
+for(let i=1;i<=8;i++)DTC['P030'+i]=i+'番気筒の失火';
+
+let ac=null,chimeOn=true,over=false,chimeT=null,lim=100;
+try{chimeOn=localStorage.getItem('obdChime')!=='off';const L=+localStorage.getItem('obdLim');if(L>=90&&L<=130)lim=L}catch(e){}
+$('kLim').value=lim;
+function unlock(){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}}
+function tone(f,t0){
+ const o=ac.createOscillator(),o2=ac.createOscillator(),g=ac.createGain();
+ o.type='sine';o.frequency.value=f;o2.type='sine';o2.frequency.value=f*2.76;
+ const g2=ac.createGain();g2.gain.value=0.25;
+ o.connect(g);o2.connect(g2);g2.connect(g);g.connect(ac.destination);
+ g.gain.setValueAtTime(0.0001,t0);g.gain.exponentialRampToValueAtTime(0.5,t0+0.01);g.gain.exponentialRampToValueAtTime(0.0001,t0+0.9);
+ o.start(t0);o2.start(t0);o.stop(t0+0.95);o2.stop(t0+0.95);
+}
+function kinkon(){if(!ac||!chimeOn)return;const t=ac.currentTime+0.02;tone(1568,t);tone(1319,t+0.45)}
+function checkSpeed(v){
+ if(v==null)return;
+ if(!over&&v>lim){over=true;kinkon();chimeT=setInterval(kinkon,1300)}
+ else if(over&&v<=lim-5){over=false;clearInterval(chimeT);chimeT=null}
+}
+function stopChime(){over=false;clearInterval(chimeT);chimeT=null}
+const FONTS=[['標準','Rajdhani'],['デジタル','Orbitron'],['レーシング','Racing Sans One'],['ワイド','Michroma'],['筆記体','Dancing Script'],['太字','Dela Gothic One'],['毛筆','Yuji Syuku']];
+const FS={'Rajdhani':1,'Orbitron':.74,'Racing Sans One':.95,'Michroma':.66,'Dancing Script':1.05,'Dela Gothic One':.78,'Yuji Syuku':.85};
+let allF=true;try{allF=localStorage.getItem('obdAll')!=='off'}catch(e){}
+function applyFont(){
+ const f=allF?mFont:'Rajdhani',sc=FS[f]||1,fam="'"+f+"',sans-serif";
+ document.querySelectorAll('.gf').forEach(e=>{e.setAttribute('font-family',fam);e.setAttribute('font-size',(e.dataset.s*sc).toFixed(1))});
+ $('vVolt').style.fontFamily=fam;$('vVolt').style.fontSize=Math.round(34*sc)+'px';
+ const b=$('bAll');b.setAttribute('aria-pressed',allF);b.textContent=allF?'選んだ書体に合わせる：ON':'選んだ書体に合わせる：OFF（標準のまま）';
+}
+const SIZES=[['小',13],['中',17],['大',21]];
+let mTxt='',mFont='Rajdhani',mSize=17;
+try{mTxt=localStorage.getItem('obdTxt')||'';const z=+localStorage.getItem('obdSize');if(SIZES.some(x=>x[1]===z))mSize=z;const f=localStorage.getItem('obdFont');if(FONTS.some(x=>x[1]===f))mFont=f}catch(e){}
+$('mTxt').value=mTxt;
+function setLogo(){
+ let t=$('gSpdT');
+ if(!t){t=document.createElementNS('http://www.w3.org/2000/svg','text');t.id='gSpdT';t.setAttribute('x',C);t.setAttribute('y',80);t.setAttribute('text-anchor','middle');t.setAttribute('class','lg');$('gSpd').insertBefore(t,$('gSpdN'))}
+ t.textContent=mTxt;t.setAttribute('font-size',mSize);t.setAttribute('font-family',"'"+mFont+"',sans-serif");t.removeAttribute('textLength');
+ const fit=()=>{t.removeAttribute('textLength');try{if(t.getComputedTextLength()>66){t.setAttribute('textLength',66);t.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(e){}};
+ fit();document.fonts?.load(mSize+"px '"+mFont+"'",mTxt||'A').then(fit,()=>{});
+ for(const b of $('fonts').children)b.setAttribute('aria-pressed',b.dataset.f===mFont);
+ applyFont();
+ for(const b of $('sizes').children)b.setAttribute('aria-pressed',+b.dataset.z===mSize);
+}
+$('fonts').innerHTML=FONTS.map(([n,f])=>`<button type="button" data-f="${f}" style="font-family:'${f}',sans-serif" aria-pressed="false">${n}</button>`).join('');
+$('fonts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mFont=b.dataset.f;try{localStorage.setItem('obdFont',mFont)}catch(e){}setLogo()});
+$('bAll').addEventListener('click',()=>{allF=!allF;try{localStorage.setItem('obdAll',allF?'on':'off')}catch(e){}applyFont()});
+let mode='auto',tDay='06:00',tNight='18:00';
+try{mode=localStorage.getItem('obdMode')||'auto';tDay=localStorage.getItem('obdDay')||tDay;tNight=localStorage.getItem('obdNight')||tNight}catch(e){}
+$('tDay').value=tDay;$('tNight').value=tNight;
+const MODES=[['自動','auto'],['いつも昼','day'],['いつも夜','night']];
+$('modes').innerHTML=MODES.map(([n,m])=>`<button type="button" data-m="${m}" aria-pressed="false">${n}</button>`).join('');
+function applyMode(){
+ let day;
+ if(mode==='auto'){const d=new Date(),now=d.getHours()*60+d.getMinutes(),toM=x=>{const[h,m]=x.split(':');return +h*60+ +m},a=toM(tDay),b=toM(tNight);day=a<b?(now>=a&&now<b):(now>=a||now<b)}
+ else day=mode==='day';
+ if(day)document.documentElement.dataset.mode='day';else delete document.documentElement.dataset.mode;
+ for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.m===mode);
+}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mode=b.dataset.m;try{localStorage.setItem('obdMode',mode)}catch(e){}applyMode()});
+for(const [id,k] of [['tDay','obdDay'],['tNight','obdNight']])$(id).addEventListener('change',e=>{if(!/^\d{2}:\d{2}/.test(e.target.value))return;if(id==='tDay')tDay=e.target.value.slice(0,5);else tNight=e.target.value.slice(0,5);try{localStorage.setItem(k,e.target.value.slice(0,5))}catch(x){}applyMode()});
+applyMode();setInterval(applyMode,60000);
+$('sizes').innerHTML=SIZES.map(([n,z])=>`<button type="button" data-z="${z}" aria-pressed="false">${n}</button>`).join('');
+$('sizes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mSize=+b.dataset.z;try{localStorage.setItem('obdSize',mSize)}catch(e){}setLogo()});
+$('mTxt').addEventListener('input',e=>{mTxt=e.target.value.slice(0,12);try{localStorage.setItem('obdTxt',mTxt)}catch(e){}setLogo()});
+setLogo();
+document.fonts?.ready.then(setLogo);
+function setMark(){
+ let m=$('gSpdM');
+ if(!m){m=document.createElementNS('http://www.w3.org/2000/svg','polygon');m.id='gSpdM';$('gSpd').append(m)}
+ const a=ang(GA.gSpd,lim),t=pt(a,88),l=pt(a-4,99),r=pt(a+4,99);
+ m.setAttribute('points',t+' '+l+' '+r);m.setAttribute('fill',chimeOn?'#ffb020':'#5b646d');
+}
+function showChime(){setMark();const b=$('bChime');b.setAttribute('aria-pressed',chimeOn);b.textContent='キンコン '+(chimeOn?'ON（'+lim+'km/hで鳴る）':'OFF')}
+showChime();
+function status(t,c){for(const id of['st','stS']){const s=$(id);s.textContent=t;s.className=c||''}}
+function say(t){$('msg').textContent=t||''}
+
+function onData(e){
+ buf+=dec.decode(e.target.value);
+ const k=buf.indexOf('>');
+ if(k>=0){const r=buf.slice(0,k);buf=buf.slice(k+1);if(pending){const p=pending;pending=null;p(r)}}
+}
+let q=Promise.resolve();
+function send(cmd,ms=2500){const p=q.then(()=>raw(cmd,ms));q=p.catch(()=>{});return p}
+function raw(cmd,ms){
+ return new Promise(res=>{
+  const t=setTimeout(()=>{if(pending===done)pending=null;res('')},ms);
+  function done(v){clearTimeout(t);res(v)}
+  pending=done;buf='';
+  const data=enc.encode(cmd+'\r');
+  (useNoResp?tx.writeValueWithoutResponse(data):tx.writeValue(data)).catch(()=>{});
+ });
+}
+async function pid(cmd){
+ if((fails[cmd]||0)>=3)return null;
+ const r=(await send(cmd)).toUpperCase().replace(/SEARCHING\.\.\./g,'');
+ const hex=r.replace(/[^0-9A-F]/g,''),key='41'+cmd.slice(2),i=hex.indexOf(key);
+ if(/NO DATA|ERROR|\?|UNABLE|STOPPED/.test(r)||i<0){fails[cmd]=(fails[cmd]||0)+1;return null}
+ fails[cmd]=0;
+ const b=[];for(let j=i+4;j+2<=hex.length&&b.length<4;j+=2)b.push(parseInt(hex.substr(j,2),16));
+ return b;
+}
+
+async function connect(){
+ unlock();stopDemo();say('');
+ if(!navigator.bluetooth){say('この画面ではBluetoothが使えません。AndroidのChromeで、このページのリンクを直接開いてください。');return}
+ try{
+  status('接続先を選んでください…');
+  dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+  status('接続中…');
+  const gatt=await dev.gatt.connect();
+  tx=rx=null;
+  for(const u of SVC){
+   let s;try{s=await gatt.getPrimaryService(u)}catch(e){continue}
+   for(const c of await s.getCharacteristics()){
+    const p=c.properties;
+    if(!rx&&(p.notify||p.indicate))rx=c;
+    if(!tx&&(p.write||p.writeWithoutResponse)){tx=c;useNoResp=!p.write}
+   }
+   if(tx&&rx)break;
+  }
+  if(!tx||!rx)throw new Error('NOCHAR');
+  await rx.startNotifications();
+  rx.addEventListener('characteristicvaluechanged',onData);
+  dev.addEventListener('gattserverdisconnected',()=>{running=false;stopChime();status('切断されました','err')});
+  status('初期設定中…');
+  await send('ATZ',3000);
+  for(const c of['ATE0','ATL0','ATS0','ATH0','ATSP0'])await send(c);
+  status('車を探しています…（エンジンをかけてください）');
+  await send('0100',10000);
+  const dp=(await send('ATDPN')).toUpperCase().replace(/[^0-9A-F]/g,'').replace(/^A/,'');
+  isCan=parseInt(dp,16)>=6;
+  const b=await pid('0133');if(b&&b[0]>60)baro=b[0];
+  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+  status('接続中','on');closePanel();
+  $('mil').textContent='「読み取る」を押すとエラーコードを調べます。';
+  loop();
+ }catch(e){
+  status('未接続','err');
+  if(e.name==='NotFoundError')say('接続先の選択がキャンセルされました。');
+  else if(e.name==='SecurityError'||e.name==='NotAllowedError')say('この画面の中ではBluetoothが許可されていません。AndroidのChromeで、このページのリンクを直接開いてください。');
+  else if(e.message==='NOCHAR')say('このアダプターの通信口が見つかりませんでした。BLE対応のELM327か確認してください。');
+  else say('接続できませんでした：'+e.message);
+ }
+}
+
+async function loop(){
+ running=true;let n=0;
+ while(running){
+  if(busy){await new Promise(r=>setTimeout(r,200));continue}
+  const sp=await pid('010D'),rp=await pid('010C'),mp=await pid('010B');
+  setG('gSpd',sp?sp[0]:null);checkSpeed(sp?sp[0]:null);
+  setG('gRpm',rp&&rp.length>1?(rp[0]*256+rp[1])/4/1000:null);
+  setG('gBst',mp?(mp[0]-baro)/98.0665:null);
+  if(n%4===0){
+   const c=await pid('0105');setG('gTmp',c?c[0]-40:null);
+   const r=await send('ATRV'),mv=r.match(/(\d+(\.\d+)?)\s*V/i);setVolt(mv?parseFloat(mv[1]):null);
+   const m=await pid('0101');setMil(m?!!(m[0]&0x80):null);
+  }
+  n++;await new Promise(r=>setTimeout(r,40));
+ }
+}
+function setVolt(v){$('vVolt').textContent=v==null?'--':v.toFixed(1);$('cVolt').className=v!=null&&(v<11.8||v>15.2)?'warn':''}
+function setMil(on){$('milTxt').textContent=on==null?'--':on?'点灯中':'消灯';$('cMil').className='cell'+(on==null?'':on?' on':' off')}
+
+function code(b1,b2){return 'PCBU'[b1>>6]+((b1>>4)&3)+(b1&15).toString(16).toUpperCase()+b2.toString(16).toUpperCase().padStart(2,'0')}
+function parseDtc(r){
+ const lines=r.toUpperCase().split(/[\r\n]+/).map(s=>s.replace(/\s/g,'')).filter(s=>/^[0-9A-F:]+$/.test(s));
+ const out=[];
+ const take=(hex,count)=>{for(let j=0;j+4<=hex.length&&(count==null||out.length<count);j+=4){const b1=parseInt(hex.substr(j,2),16),b2=parseInt(hex.substr(j+2,2),16);if(b1||b2)out.push(code(b1,b2))}};
+ if(lines.some(l=>/^[0-9A-F]:/.test(l))){
+  const hex=lines.filter(l=>!/^[0-9A-F]{3}$/.test(l)).map(l=>l.replace(/^[0-9A-F]:/,'')).join('');
+  const i=hex.indexOf('43');if(i>=0){const d=hex.slice(i+2);take(d.slice(2),parseInt(d.slice(0,2),16))}
+ }else for(const l of lines){if(!l.startsWith('43'))continue;const d=l.slice(2);take(isCan?d.slice(2):d)}
+ return [...new Set(out)];
+}
+async function readDtc(){
+ openPanel();$('dtc').scrollIntoView();
+ if(demoT){showDtc([],false,0);return}
+ if(!tx||!dev?.gatt.connected){$('mil').textContent='先に「接続」で車につないでください。';return}
+ busy=true;$('mil').textContent='読み取り中…';
+ await new Promise(r=>setTimeout(r,400));
+ const m=await pid('0101'),r=await send('03',6000);
+ busy=false;
+ const on=m?!!(m[0]&0x80):null;setMil(on);
+ showDtc(parseDtc(r),on,m?m[0]&0x7f:null);
+}
+function showDtc(list,on,cnt){
+ $('mil').textContent=(on==null?'警告灯の状態：不明':on?'警告灯：点灯中':'警告灯：消灯')+(cnt!=null?'（記録 '+cnt+'件）':'')+(list.length?'':' ／ エラーコードはありません')+(demoT?'（デモ）':'');
+ $('dList').innerHTML='';
+ for(const c of list){const li=document.createElement('li'),b=document.createElement('b');b.textContent=c;li.append(b,document.createTextNode(DTC[c]||'説明未登録（コードで検索してください）'));$('dList').append(li)}
+}
+
+function demo(){
+ if(running){say('接続中はデモ表示できません。');return}
+ if(demoT){stopDemo();return}
+ unlock();
+ $('demoTag').style.display='inline';$('bDemo').textContent='デモ停止';status('デモ表示中（架空）','demo');closePanel();
+ let t=0;
+ demoT=setInterval(()=>{t+=0.3;const thr=(Math.sin(t/2)+1)/2;
+  const spd=60+50*Math.sin(t/6);setG('gSpd',spd);checkSpeed(spd);setG('gRpm',1.2+thr*6.8);setG('gBst',-0.65+thr*1.6);setG('gTmp',86+3*Math.sin(t/10));setVolt(14.1+0.1*Math.sin(t));setMil(false)},300);
+}
+function stopDemo(){if(!demoT)return;clearInterval(demoT);stopChime();demoT=null;$('demoTag').style.display='none';$('bDemo').textContent='デモ表示';status('未接続');for(const id in GA)setG(id,null);setVolt(null);setMil(null)}
+function off(){stopDemo();stopChime();running=false;try{lock?.release()}catch(e){}lock=null;if(dev?.gatt.connected)dev.gatt.disconnect();status('未接続')}
+
+function openPanel(){$('panel').hidden=false;document.body.style.overflow='hidden'}
+function closePanel(){$('panel').hidden=true;document.body.style.overflow=''}
+$('bSet').addEventListener('click',()=>{openPanel();$('panel').scrollTop=0});
+$('bClose').addEventListener('click',closePanel);
+$('bFull').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){say('この画面では全画面にできませんでした。')}});
+document.addEventListener('fullscreenchange',()=>{$('bFull').textContent=document.fullscreenElement?'全画面をやめる':'全画面にする'});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('panel').hidden)closePanel()});
+$('rRpm').value=redRpm;$('rBst').value=redBst;
+function redInput(id,lo,hi,int,label,unit,apply){
+ $(id).addEventListener('input',e=>{
+  const raw=e.target.value.trim(),v=Number(raw),ok=raw!==''&&isFinite(v)&&v>=lo&&v<=hi&&(!int||Number.isInteger(v));
+  if(!ok){e.target.setAttribute('aria-invalid','true');$(id+'E').textContent=lo+'〜'+hi+'の数字を入れてください（今は'+label()+unit+'のままです）';return}
+  e.target.removeAttribute('aria-invalid');$(id+'E').textContent='';apply(v);cfgRed();build('gRpm');build('gBst');applyFont();
+ });
+}
+redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
+redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
+const APP_VER='2026.12.21-1';
+$('ver').textContent=APP_VER;
+if('caches'in window&&navigator.serviceWorker?.controller)$('updSec').hidden=false;
+$('bUpd').addEventListener('click',async()=>{
+ const m=$('updMsg');m.style.color='';m.textContent='確認中…';
+ try{
+  const r=await fetch('index.html?check='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
+  const html=await r.text(),v=(html.match(/APP_VER='([^']+)'/)||[])[1];
+  if(!v||v===APP_VER){m.textContent='最新版です。';return}
+  const c=await caches.open('obd2-v2'),opt={headers:{'Content-Type':'text/html; charset=utf-8'}};
+  await c.put('./',new Response(html,opt));await c.put('index.html',new Response(html,opt));
+  try{(await navigator.serviceWorker.getRegistration())?.update()}catch(e){}
+  m.textContent='新しい版（'+v+'）を取ってきました。下のボタンで開き直してください。';$('bReload').hidden=false;
+ }catch(e){m.style.color='var(--warn)';m.textContent='ネットにつながっていないようです。電波のある場所で、もう一度押してください。'}
+});
+$('bReload').addEventListener('click',()=>location.reload());
+$('bCon').addEventListener('click',connect);
+$('kLim').addEventListener('input',e=>{
+ const raw=e.target.value.trim(),v=Number(raw);
+ if(raw===''||!Number.isInteger(v)||v<90||v>130){e.target.setAttribute('aria-invalid','true');$('kErr').textContent='90〜130の数字を入れてください（今は'+lim+'km/hのままです）';return}
+ e.target.removeAttribute('aria-invalid');$('kErr').textContent='';
+ lim=v;stopChime();showChime();try{localStorage.setItem('obdLim',v)}catch(e){}
+});
+$('bChime').addEventListener('click',()=>{chimeOn=!chimeOn;unlock();showChime();try{localStorage.setItem('obdChime',chimeOn?'on':'off')}catch(e){}if(chimeOn)kinkon()});
+$('bDemo').addEventListener('click',demo);
+$('bOff').addEventListener('click',off);
+$('bDtc').addEventListener('click',readDtc);
+$('bDtc2').addEventListener('click',readDtc);
+}
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>
