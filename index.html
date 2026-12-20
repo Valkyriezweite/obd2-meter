@@ -108,6 +108,17 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <p id="kErr" aria-live="polite"></p>
 <p class="note">この速度を超えると鳴り続け、5km/h下がると止まります。入れた数字はこのスマホが覚えておきます。</p>
 </section>
+<section class="set" aria-label="赤ゾーンの設定">
+<h2>赤ゾーンの設定</h2>
+<label for="rRpm">回転数の赤ゾーン（3000〜12000回転）</label>
+<div class="row"><input id="rRpm" class="rz" type="number" inputmode="numeric" min="3000" max="12000" step="100" placeholder="例）7700" aria-describedby="rRpmE"><span class="u">回転から赤</span></div>
+<p id="rRpmE" class="er" aria-live="polite"></p>
+<label for="rBst">ブーストの赤ゾーン（0.1〜3.0kg/cm²）</label>
+<div class="row"><input id="rBst" class="rz" type="number" inputmode="decimal" min="0.1" max="3" step="0.1" placeholder="例）0.9" aria-describedby="rBstE"><span class="u">kg/cm²から赤</span></div>
+<p id="rBstE" class="er" aria-live="polite"></p>
+<p class="note">車に合わせて変えてください。入れた時点でメーターに反映され、このスマホが覚えておきます。赤ゾーンが目盛りの外になるときは、目盛りも自動で広がります。</p>
+</section>
+<style>.rz{width:140px;font:inherit;font-size:18px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}.rz::placeholder{color:#8a949c}.rz[aria-invalid=true]{border-color:var(--bad)}.er{font-size:13px;color:var(--bad);margin:4px 0 10px;min-height:1em}</style>
 <section class="set" aria-label="メーターの文字">
 <h2>スピードメーターの文字</h2>
 <label for="mTxt">針の中心の上に入れる文字（12文字まで・空欄なら表示なし）</label>
@@ -161,7 +172,11 @@ const A0=-225,A1=45,C=100,CY=100;
 const ang=(g,v)=>A0+(Math.min(g.max,Math.max(g.min,v))-g.min)/(g.max-g.min)*(A1-A0);
 const pt=(a,r)=>[(C+r*Math.cos(a*Math.PI/180)).toFixed(1),(CY+r*Math.sin(a*Math.PI/180)).toFixed(1)];
 const arc=(a,b,r)=>{const[p,q]=pt(a,r),[s,t]=pt(b,r);return`M${p} ${q}A${r} ${r} 0 ${b-a>180?1:0} 1 ${s} ${t}`};
-for(const id in GA){
+let redRpm=7700,redBst=0.9;
+try{const a=+localStorage.getItem('obdRedRpm'),b=parseFloat(localStorage.getItem('obdRedBst'));if(a>=3000&&a<=12000)redRpm=a;if(b>=0.1&&b<=3)redBst=b}catch(e){}
+function cfgRed(){GA.gRpm.red=redRpm/1000;GA.gRpm.max=Math.max(9,Math.ceil(redRpm/1000)+1);GA.gBst.red=redBst;GA.gBst.max=Math.max(1.5,Math.ceil((redBst+0.3)*2)/2);GA.gBst.step=GA.gBst.max>2?1:0.5}
+cfgRed();
+function build(id){
  const g=GA[id];let s=`<path class="trk" d="${arc(A0,A1,84)}" stroke-width="6" fill="none"/>`;
  if(g.red!=null)s+=`<path d="${arc(ang(g,g.red),A1,84)}" stroke="#ff4d4d" stroke-width="6" fill="none"/>`;
  const sub=g.step/2;
@@ -174,6 +189,7 @@ for(const id in GA){
  s+=`<text x="${C}" y="158" text-anchor="middle" font-size="11" class="un">${g.u}</text><text x="${C}" y="174" text-anchor="middle" font-size="13" class="nm">${g.n}</text>`;
  const el=$(id);el.innerHTML=s;el.setAttribute('role','img');el.setAttribute('aria-label',g.n);
 }
+for(const id in GA)build(id);
 function setG(id,v){
  const g=GA[id],n=$(id+'N'),t=$(id+'V');
  if(v==null){t.textContent='--';n.style.transform=`rotate(${A0}deg)`;n.classList.remove('hot');t.classList.remove('hot');return}
@@ -395,6 +411,16 @@ $('bClose').addEventListener('click',closePanel);
 $('bFull').addEventListener('click',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){say('この画面では全画面にできませんでした。')}});
 document.addEventListener('fullscreenchange',()=>{$('bFull').textContent=document.fullscreenElement?'全画面をやめる':'全画面にする'});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('panel').hidden)closePanel()});
+$('rRpm').value=redRpm;$('rBst').value=redBst;
+function redInput(id,lo,hi,int,label,unit,apply){
+ $(id).addEventListener('input',e=>{
+  const raw=e.target.value.trim(),v=Number(raw),ok=raw!==''&&isFinite(v)&&v>=lo&&v<=hi&&(!int||Number.isInteger(v));
+  if(!ok){e.target.setAttribute('aria-invalid','true');$(id+'E').textContent=lo+'〜'+hi+'の数字を入れてください（今は'+label()+unit+'のままです）';return}
+  e.target.removeAttribute('aria-invalid');$(id+'E').textContent='';apply(v);cfgRed();build('gRpm');build('gBst');applyFont();
+ });
+}
+redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
+redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
 $('bCon').addEventListener('click',connect);
 $('kLim').addEventListener('input',e=>{
  const raw=e.target.value.trim(),v=Number(raw);
