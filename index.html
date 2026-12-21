@@ -13,7 +13,7 @@
 <style>
 :root{color-scheme:dark;--bg:#030604;--panel:#07100a;--line:#143021;--ink:#b6ffcf;--sub:#4fa673;--acc:#3df08a;--warn:#ffb020;--bad:#ff4d4d;--ok:#3df08a;--trk:#123020;--nd:#9dffc0;--glow:rgba(61,240,138,.55);--field:#040a06}
 :root[data-mode=day]{color-scheme:dark;--bg:#000000;--panel:#0c0d0e;--line:#2a2d31;--ink:#ffffff;--sub:#b5bcc3;--acc:#ffffff;--warn:#ffb020;--ok:#3ddc84;--trk:#26292d;--nd:#ff5a2a;--glow:transparent;--field:#16181a}
-.trk{stroke:var(--trk)}.tk{stroke:var(--sub)}.tz{stroke:var(--ink)}.tl,.un{fill:var(--sub)}.val,.nm,.lg{fill:var(--ink)}.nd{stroke:var(--nd)}.hub{fill:var(--nd)}.nd.hot{stroke:var(--bad)}.val.hot{fill:var(--bad)}
+.trk{stroke:var(--trk)}.tk{stroke:var(--sub)}.tz{stroke:var(--ink)}.tl,.un{fill:var(--sub)}.val,.nm,.lg{fill:var(--ink)}.nd{stroke:var(--nd)}.hub{fill:var(--nd)}.nd.hot{stroke:var(--bad)}.gh{stroke:var(--nd);opacity:0;pointer-events:none}.val.hot{fill:var(--bad)}
 :root:not([data-mode=day]) .cell svg{filter:drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 7px rgba(61,240,138,.25))}
 :root:not([data-mode=day]) .cell{background:radial-gradient(circle at 50% 50%,rgba(61,240,138,.09),transparent 68%),var(--panel)}
 :root:not([data-mode=day]) .num{text-shadow:0 0 6px var(--glow)}
@@ -133,6 +133,10 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <p class="lbl" style="margin:8px 0 0">針の動き方（タップで選ぶ）</p>
 <div class="fonts" id="nModes" style="margin:4px 0 8px"></div>
 <p class="note">「素直」は届いた値に向かってまっすぐ動きます。「予測」は直近の勢いから次の値を予想して、針を止めずに動かし続けます。「重い針」は本物の機械式メーターのように、じわっと動き出してフワッと少し行き過ぎてから止まります（いちばんなめらかですが、遅れも大きめです）。どれも真ん中の数字は本当の値のままです。</p>
+<p class="lbl" style="margin:8px 0 0">針の残像（タップで選ぶ）</p>
+<div class="fonts" id="ghosts" style="margin:4px 0 8px"></div>
+<div class="fonts" style="margin:0 0 8px"><button type="button" id="bGhostN" aria-pressed="false">残像は夜の画面のときだけ：OFF</button></div>
+<p class="note">針が速く動いたとき、後ろにうっすら尾を引きます。止まっているときやゆっくり動くときは、ほとんど見えません。</p>
 <div class="fonts" style="margin:4px 0 8px"><button type="button" id="bSweep" aria-pressed="true">接続したときのオープニング演出：ON</button></div>
 <p class="note">数字が大きいほど針がスーッと動きますが、実際の値より遅れて動きます（目安：1.0＝標準、1.5〜2＝かなりなめらか、3＝1秒近く遅れる）。動かしたらすぐ反映されます。調整は停車中にしてください。</p>
 </section>
@@ -193,7 +197,7 @@ const GA={
  gBst:{n:'ブースト',u:'kg/cm²',min:-1,max:1.5,step:0.5,lab:1,red:0.9,zero:true,f:v=>(v>0?'+':'')+v.toFixed(2)},
  gTmp:{n:'水温',u:'℃',min:40,max:130,step:30,lab:1,red:110,f:v=>Math.round(v)}
 };
-const A0=-225,A1=45,C=100,CY=100;
+const A0=-225,A1=45,C=100,CY=100,GK=5;
 const ang=(g,v)=>A0+(Math.min(g.max,Math.max(g.min,v))-g.min)/(g.max-g.min)*(A1-A0);
 const pt=(a,r)=>[(C+r*Math.cos(a*Math.PI/180)).toFixed(1),(CY+r*Math.sin(a*Math.PI/180)).toFixed(1)];
 const arc=(a,b,r)=>{const[p,q]=pt(a,r),[s,t]=pt(b,r);return`M${p} ${q}A${r} ${r} 0 ${b-a>180?1:0} 1 ${s} ${t}`};
@@ -210,6 +214,7 @@ function build(id){
  for(let v=g.min;v<=g.max+1e-9;v+=sub){const major=Math.abs(((v-g.min)/g.step)-Math.round((v-g.min)/g.step))<1e-6,a=ang(g,v),[x1,y1]=pt(a,82),[x2,y2]=pt(a,major?70:76);
   s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${g.zero&&Math.abs(v)<1e-9?'tz':'tk'}" stroke-width="${major?2.5:1.5}"/>`;
   if(major){const[lx,ly]=pt(a,57);s+=`<text x="${lx}" y="${(+ly+5).toFixed(1)}" text-anchor="middle" class="tl gf" data-s="14" font-size="14" font-weight="600">${(g.zero&&v>0?'+':'')+(+v.toFixed(1))}</text>`}}
+ for(let k=1;k<=GK;k++)s+=`<line id="${id}G${k}" class="gh" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg)"/>`;
  s+=`<line id="${id}N" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" class="nd" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg)"/>`;
  s+=`<circle cx="${C}" cy="${CY}" r="7" class="hub"/>`;
  s+=`<text id="${id}V" x="${C}" y="142" text-anchor="middle" class="val gf" data-s="30" font-size="30" font-weight="600">--</text>`;
@@ -247,6 +252,23 @@ function setG(id,v){
  else{t.textContent=g.f(v);const hot=g.red!=null&&v>=g.red;n.classList.toggle('hot',hot);t.classList.toggle('hot',hot)}
  kick();
 }
+const GL=[['なし',0],['短め',140],['長め',320]];
+let ghost=140,ghostNight=false;try{const v=+localStorage.getItem('obdGhost');if(GL.some(x=>x[1]===v)&&localStorage.getItem('obdGhost')!==null)ghost=v;ghostNight=localStorage.getItem('obdGhostN')==='on'}catch(e){}
+function needle(id,st,a,now){
+ const n=$(id+'N');n.style.transform=`rotate(${a}deg)`;
+ const on=ghost>0&&!calm&&(!ghostNight||!document.documentElement.dataset.mode);
+ const h=st.hist||(st.hist=[]);h.push([now,a]);while(h.length&&now-h[0][0]>ghost+80)h.shift();
+ let live=false;
+ for(let k=1;k<=GK;k++){
+  const el=$(id+'G'+k);if(!el)continue;
+  if(!on){if(el.style.opacity!=='0')el.style.opacity='0';continue}
+  const tq=now-ghost*k/GK;let b=h[0];for(let i=h.length-1;i>=0;i--){if(h[i][0]<=tq){b=h[i];break}}
+  const da=Math.abs(b[1]-a);
+  if(da<0.4){el.style.opacity='0';continue}
+  live=true;el.style.transform=`rotate(${b[1]}deg)`;el.style.opacity=(0.38*(1-(k-1)/GK)*Math.min(1,da/4)).toFixed(3);
+ }
+ return live;
+}
 function kick(){if(!rafOn){rafOn=true;lastF=0;requestAnimationFrame(frame)}}
 function frame(ts){
  const now=performance.now(),dt=lastF?Math.min(100,ts-lastF):16;lastF=ts;let moving=false;
@@ -254,20 +276,20 @@ function frame(ts){
   const st=NS[id],g=GA[id],n=$(id+'N');if(!n)continue;
   st.to=clampG(g,st.to);
   const R=g.max-g.min;
-  if(sweepT0&&now-sweepT0<SW_UP+SW_HOLD+SW_DN){st.d=sweepPos(g,now);st.hv=0;moving=true;n.style.transform=`rotate(${ang(g,st.d)}deg)`;continue}
+  if(sweepT0&&now-sweepT0<SW_UP+SW_HOLD+SW_DN){st.d=sweepPos(g,now);st.hv=0;moving=true;if(needle(id,st,ang(g,st.d),now))moving=true;continue}
   if(nmode==='heavy'&&!calm){
    const goal=st.ax!=null?abAt(st,g,now):rampAt(st,now),w=2*Math.PI*Math.max(0.25,1.5/smK),z=0.68;let left=Math.min(100,dt)/1000;st.hv=st.hv||0;
    while(left>0){const h=Math.min(left,0.008);const acc=w*w*(goal-st.d)-2*z*w*st.hv;st.hv+=acc*h;st.d+=st.hv*h;left-=h}
    if(st.d<g.min){st.d=g.min;if(st.hv<0)st.hv=0}
    if(st.d>g.max+R*0.02){st.d=g.max+R*0.02;if(st.hv>0)st.hv=0}
    if(Math.abs(goal-st.d)>R*0.0005||Math.abs(st.hv)>R*0.002||Math.abs(st.to-goal)>R*0.0005||(st.ax!=null&&Math.abs(st.av)>1e-7&&now-st.at<st.iv*1.5))moving=true;else{st.d=st.to;st.hv=0}
-   n.style.transform=`rotate(${A0+(st.d-g.min)/R*(A1-A0)}deg)`;continue;
+   if(needle(id,st,A0+(st.d-g.min)/R*(A1-A0),now))moving=true;continue;
   }
   const goal=calm?st.to:(pred&&st.ax!=null?abAt(st,g,now):rampAt(st,now));
   const df=goal-st.d,sg=Math.sign(df);
   if(!(pred&&st.dir&&sg&&sg!==st.dir&&Math.abs(df)<R*0.004)){st.d+=df*(calm?1:1-Math.exp(-dt/(pred?80:45)));if(Math.abs(df)>R*0.0005)st.dir=sg}
   if(Math.abs(goal-st.d)>R*0.0005||Math.abs(st.to-st.d)>R*0.0005||(pred&&st.ax!=null&&Math.abs(st.av)>1e-7&&now-st.at<st.iv*1.5))moving=true;else st.d=st.to;
-  n.style.transform=`rotate(${ang(g,st.d)}deg)`;
+  if(needle(id,st,ang(g,st.d),now))moving=true;
  }
  if(sweepT0&&now-sweepT0>=SW_UP+SW_HOLD+SW_DN){sweepT0=0;moving=true}
  if(moving)requestAnimationFrame(frame);else rafOn=false;
@@ -575,7 +597,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.21-10';
+const APP_VER='2026.12.21-11';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -596,6 +618,11 @@ $('spdMax').addEventListener('click',e=>{const b=e.target.closest('button');if(!
 const NM=[['素直','plain'],['予測','pred'],['重い針','heavy']];
 $('nModes').innerHTML=NM.map(([n,m])=>`<button type="button" data-m="${m}" aria-pressed="${m===nmode}">${n}</button>`).join('');
 $('nModes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;nmode=b.dataset.m;pred=nmode!=='plain';try{localStorage.setItem('obdNeedle',nmode)}catch(x){}for(const c of $('nModes').children)c.setAttribute('aria-pressed',c.dataset.m===nmode);for(const id in NS)NS[id].hv=0;kick()});
+$('ghosts').innerHTML=GL.map(([n,v])=>`<button type="button" data-v="${v}" aria-pressed="${v===ghost}">${n}</button>`).join('');
+$('ghosts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ghost=+b.dataset.v;try{localStorage.setItem('obdGhost',ghost)}catch(x){}for(const c of $('ghosts').children)c.setAttribute('aria-pressed',+c.dataset.v===ghost);kick()});
+function showGhostN(){const b=$('bGhostN');b.setAttribute('aria-pressed',ghostNight);b.textContent='残像は夜の画面のときだけ：'+(ghostNight?'ON':'OFF')}
+showGhostN();
+$('bGhostN').addEventListener('click',()=>{ghostNight=!ghostNight;try{localStorage.setItem('obdGhostN',ghostNight?'on':'off')}catch(e){}showGhostN();kick()});
 function showSweep(){const b=$('bSweep');b.setAttribute('aria-pressed',sweepOn);b.textContent='接続したときのオープニング演出：'+(sweepOn?'ON':'OFF')}
 showSweep();
 $('bSweep').addEventListener('click',()=>{sweepOn=!sweepOn;try{localStorage.setItem('obdSweep',sweepOn?'on':'off')}catch(e){}showSweep();if(sweepOn)sweepNow()});
