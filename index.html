@@ -118,6 +118,12 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <p id="rBstE" class="er" aria-live="polite"></p>
 <p class="note">車に合わせて変えてください。入れた時点でメーターに反映され、このスマホが覚えておきます。赤ゾーンが目盛りの外になるときは、目盛りも自動で広がります。</p>
 </section>
+<section class="set" aria-label="スピードメーターの目盛り">
+<h2>スピードメーターの目盛り</h2>
+<p class="lbl" style="margin:0">いちばん上の速度（タップで選ぶ）</p>
+<div class="fonts" id="spdMax"></div>
+<p class="note">選んだ速度までの目盛りになります。キンコンのマークも、目盛りに合わせて動きます。</p>
+</section>
 <section class="set" aria-label="針の動き">
 <h2>針の動き</h2>
 <p class="lbl" style="margin:0">なめらかさ（タップで選ぶ）</p>
@@ -187,7 +193,9 @@ const pt=(a,r)=>[(C+r*Math.cos(a*Math.PI/180)).toFixed(1),(CY+r*Math.sin(a*Math.
 const arc=(a,b,r)=>{const[p,q]=pt(a,r),[s,t]=pt(b,r);return`M${p} ${q}A${r} ${r} 0 ${b-a>180?1:0} 1 ${s} ${t}`};
 let redRpm=7700,redBst=0.9;
 try{const a=+localStorage.getItem('obdRedRpm'),b=parseFloat(localStorage.getItem('obdRedBst'));if(a>=3000&&a<=12000)redRpm=a;if(b>=0.1&&b<=3)redBst=b}catch(e){}
-function cfgRed(){GA.gRpm.red=redRpm/1000;GA.gRpm.max=Math.max(9,Math.ceil(redRpm/1000)+1);GA.gBst.red=redBst;GA.gBst.max=Math.max(1.5,Math.ceil((redBst+0.3)*2)/2);GA.gBst.step=GA.gBst.max>2?1:0.5}
+const SPDS=[120,140,160,180,240];
+let spdMax=180;try{const v=+localStorage.getItem('obdSpdMax');if(SPDS.includes(v))spdMax=v}catch(e){}
+function cfgRed(){GA.gSpd.max=spdMax;GA.gSpd.step=spdMax>200?40:20;GA.gRpm.red=redRpm/1000;GA.gRpm.max=Math.max(9,Math.ceil(redRpm/1000)+1);GA.gBst.red=redBst;GA.gBst.max=Math.max(1.5,Math.ceil((redBst+0.3)*2)/2);GA.gBst.step=GA.gBst.max>2?1:0.5}
 cfgRed();
 function build(id){
  const g=GA[id];let s=`<path class="trk" d="${arc(A0,A1,84)}" stroke-width="6" fill="none"/>`;
@@ -514,7 +522,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.21-5';
+const APP_VER='2026.12.21-6';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -530,6 +538,8 @@ $('bUpd').addEventListener('click',async()=>{
  }catch(e){m.style.color='var(--warn)';m.textContent='ネットにつながっていないようです。電波のある場所で、もう一度押してください。'}
 });
 $('bReload').addEventListener('click',()=>location.reload());
+$('spdMax').innerHTML=SPDS.map(v=>`<button type="button" data-v="${v}" aria-pressed="${v===spdMax}">${v}km/h</button>`).join('');
+$('spdMax').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;spdMax=+b.dataset.v;try{localStorage.setItem('obdSpdMax',spdMax)}catch(x){}for(const c of $('spdMax').children)c.setAttribute('aria-pressed',+c.dataset.v===spdMax);cfgRed();build('gSpd');setLogo();setMark();applyFont();kick()});
 $('smooth').innerHTML=SM.map(([n,k])=>`<button type="button" data-k="${k}" aria-pressed="${k===smK}">${n}</button>`).join('');
 $('smooth').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;smK=+b.dataset.k;try{localStorage.setItem('obdSmooth',smK)}catch(x){}for(const c of $('smooth').children)c.setAttribute('aria-pressed',+c.dataset.k===smK)});
 $('bCon').addEventListener('click',connect);
