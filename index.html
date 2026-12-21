@@ -190,18 +190,36 @@ function build(id){
  for(let v=g.min;v<=g.max+1e-9;v+=sub){const major=Math.abs(((v-g.min)/g.step)-Math.round((v-g.min)/g.step))<1e-6,a=ang(g,v),[x1,y1]=pt(a,82),[x2,y2]=pt(a,major?70:76);
   s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${g.zero&&Math.abs(v)<1e-9?'tz':'tk'}" stroke-width="${major?2.5:1.5}"/>`;
   if(major){const[lx,ly]=pt(a,57);s+=`<text x="${lx}" y="${(+ly+5).toFixed(1)}" text-anchor="middle" class="tl gf" data-s="14" font-size="14" font-weight="600">${(g.zero&&v>0?'+':'')+(+v.toFixed(1))}</text>`}}
- s+=`<line id="${id}N" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" class="nd" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg);transition:transform .3s"/>`;
+ s+=`<line id="${id}N" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" class="nd" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg)"/>`;
  s+=`<circle cx="${C}" cy="${CY}" r="7" class="hub"/>`;
  s+=`<text id="${id}V" x="${C}" y="142" text-anchor="middle" class="val gf" data-s="30" font-size="30" font-weight="600">--</text>`;
  s+=`<text x="${C}" y="158" text-anchor="middle" font-size="11" class="un">${g.u}</text><text x="${C}" y="174" text-anchor="middle" font-size="13" class="nm">${g.n}</text>`;
  const el=$(id);el.innerHTML=s;el.setAttribute('role','img');el.setAttribute('aria-label',g.n);
 }
 for(const id in GA)build(id);
+const NS={};let rafOn=false,lastF=0;
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 function setG(id,v){
- const g=GA[id],n=$(id+'N'),t=$(id+'V');
- if(v==null){t.textContent='--';n.style.transform=`rotate(${A0}deg)`;n.classList.remove('hot');t.classList.remove('hot');return}
- t.textContent=g.f(v);n.style.transform=`rotate(${ang(g,v)}deg)`;
- const hot=g.red!=null&&v>=g.red;n.classList.toggle('hot',hot);t.classList.toggle('hot',hot);
+ const g=GA[id],n=$(id+'N'),t=$(id+'V'),now=performance.now();
+ const st=NS[id]||(NS[id]={d:g.min,t:null,last:0,iv:400});
+ if(v!=null){const dt=now-st.last;if(st.last&&dt>30&&dt<3000)st.iv=st.iv*0.7+dt*0.3;st.last=now}
+ st.t=v;
+ if(v==null){t.textContent='--';n.classList.remove('hot');t.classList.remove('hot')}
+ else{t.textContent=g.f(v);const hot=g.red!=null&&v>=g.red;n.classList.toggle('hot',hot);t.classList.toggle('hot',hot)}
+ kick();
+}
+function kick(){if(!rafOn){rafOn=true;lastF=0;requestAnimationFrame(frame)}}
+function frame(ts){
+ const dt=lastF?Math.min(100,ts-lastF):16;lastF=ts;let moving=false;
+ for(const id in NS){
+  const st=NS[id],g=GA[id],n=$(id+'N');if(!n)continue;
+  const tgt=st.t==null?g.min:Math.min(g.max,Math.max(g.min,st.t));
+  const tau=calm?1:Math.max(60,st.iv*0.45);
+  st.d+=(tgt-st.d)*(1-Math.exp(-dt/tau));
+  if(Math.abs(tgt-st.d)>(g.max-g.min)*0.0005)moving=true;else st.d=tgt;
+  n.style.transform=`rotate(${ang(g,st.d)}deg)`;
+ }
+ if(moving)requestAnimationFrame(frame);else rafOn=false;
 }
 
 const DTC={P0101:'エアフロセンサー（吸入空気量）の範囲・性能異常',P0113:'吸気温センサー 高入力',P0117:'水温センサー 低入力',P0118:'水温センサー 高入力',P0128:'サーモスタット不良の疑い（水温が上がりにくい）',P0171:'燃料が薄い（バンク1）',P0172:'燃料が濃い（バンク1）',P0300:'複数気筒・不特定の失火',P0335:'クランク角センサー回路の異常',P0340:'カム角センサー回路の異常',P0401:'EGR流量不足',P0420:'触媒の効率低下（バンク1）',P0430:'触媒の効率低下（バンク2）',P0440:'燃料蒸発ガス（エバポ）系の異常',P0442:'エバポ系の小さなもれ',P0455:'エバポ系の大きなもれ（給油キャップの閉め忘れなど）',P0500:'車速センサーの異常',P0505:'アイドル回転制御系の異常',P0562:'システム電圧が低い',P0563:'システム電圧が高い',P0700:'変速機制御系の異常',U0100:'エンジンコンピューターとの通信途絶'};
@@ -299,9 +317,26 @@ function raw(cmd,ms){
   (useNoResp?tx.writeValueWithoutResponse(data):tx.writeValue(data)).catch(()=>{});
  });
 }
-async function pid(cmd){
+const PL={'0D':1,'0C':2,'0B':1};
+function parseMulti(r){
+ const u=r.toUpperCase();if(/NO DATA|ERROR|\?|UNABLE|STOPPED/.test(u))return {};
+ const lines=u.replace(/SEARCHING\.\.\./g,'').split(/[\r\n]+/).map(x=>x.replace(/\s/g,'')).filter(x=>x&&!/^[0-9A-F]{3}$/.test(x)).map(x=>x.replace(/^[0-9A-F]:/,''));
+ const hex=lines.join('').replace(/[^0-9A-F]/g,''),i=hex.indexOf('41'),o={};
+ if(i<0)return o;
+ let j=i+2;
+ while(j+2<=hex.length){const k=hex.substr(j,2),L=PL[k];if(!L)break;const b=[];for(let m=0;m<L;m++)b.push(parseInt(hex.substr(j+2+m*2,2),16));if(b.some(isNaN))break;o[k]=b;j+=2+L*2}
+ return o;
+}
+let qmode='single',sfx='',mf=0;
+async function probe(){
+ const m=parseMulti(await send('010D0C0B',4000));
+ if(m['0D']&&m['0C']){qmode='multi';sfx='';return}
+ qmode='single';
+ const r=(await send('010D1',3000)).toUpperCase();sfx=(/41\s*0D/.test(r)&&!/\?/.test(r))?'1':'';
+}
+async function pid(cmd,sfx){
  if((fails[cmd]||0)>=3)return null;
- const r=(await send(cmd)).toUpperCase().replace(/SEARCHING\.\.\./g,'');
+ const r=(await send(cmd+(sfx||''))).toUpperCase().replace(/SEARCHING\.\.\./g,'');
  const hex=r.replace(/[^0-9A-F]/g,''),key='41'+cmd.slice(2),i=hex.indexOf(key);
  if(/NO DATA|ERROR|\?|UNABLE|STOPPED/.test(r)||i<0){fails[cmd]=(fails[cmd]||0)+1;return null}
  fails[cmd]=0;
@@ -347,6 +382,7 @@ async function link(d){
  isCan=parseInt(dp,16)>=6;
  const b=await pid('0133');if(b&&b[0]>60)baro=b[0];
  for(const k in fails)delete fails[k];
+ await send('ATAT1');await probe();
  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
  status('接続中','on');closePanel();say('');
  $('mil').textContent='「読み取る」を押すとエラーコードを調べます。';
@@ -392,7 +428,11 @@ async function loop(){
  running=true;let n=0;const id=++loopId;
  while(running&&id===loopId){
   if(busy){await new Promise(r=>setTimeout(r,200));continue}
-  const sp=await pid('010D'),rp=await pid('010C'),mp=await pid('010B');
+  let sp,rp,mp;
+  if(qmode==='multi'){
+   const m=parseMulti(await send('010D0C0B'));sp=m['0D']||null;rp=m['0C']||null;mp=m['0B']||null;
+   if(!sp&&!rp){if(++mf>=3){qmode='single';mf=0}}else mf=0;
+  }else{sp=await pid('010D',sfx);rp=await pid('010C',sfx);mp=await pid('010B',sfx)}
   setG('gSpd',sp?sp[0]:null);checkSpeed(sp?sp[0]:null);
   setG('gRpm',rp&&rp.length>1?(rp[0]*256+rp[1])/4/1000:null);
   setG('gBst',mp?(mp[0]-baro)/98.0665:null);
@@ -459,12 +499,12 @@ function redInput(id,lo,hi,int,label,unit,apply){
  $(id).addEventListener('input',e=>{
   const raw=e.target.value.trim(),v=Number(raw),ok=raw!==''&&isFinite(v)&&v>=lo&&v<=hi&&(!int||Number.isInteger(v));
   if(!ok){e.target.setAttribute('aria-invalid','true');$(id+'E').textContent=lo+'〜'+hi+'の数字を入れてください（今は'+label()+unit+'のままです）';return}
-  e.target.removeAttribute('aria-invalid');$(id+'E').textContent='';apply(v);cfgRed();build('gRpm');build('gBst');applyFont();
+  e.target.removeAttribute('aria-invalid');$(id+'E').textContent='';apply(v);cfgRed();build('gRpm');build('gBst');applyFont();kick();
  });
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.21-2';
+const APP_VER='2026.12.21-3';
 $('ver').textContent=APP_VER;
 if('caches'in window&&navigator.serviceWorker?.controller)$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
