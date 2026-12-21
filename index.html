@@ -80,6 +80,8 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <section class="set" aria-label="接続">
 <h2>接続</h2>
 <p style="margin:0 0 8px">状態：<span id="st">未接続</span> <span id="demoTag" style="color:var(--warn);display:none">（デモ表示中・架空の数字）</span></p>
+<div class="fonts" style="margin-bottom:8px"><button type="button" id="bAuto" aria-pressed="true">起動したら自動で接続：ON</button></div>
+<p id="autoNote" class="note" style="margin:0 0 8px"></p>
 <div class="fonts"><button id="bCon" class="main">接続する</button><button id="bDemo">デモ表示</button><button id="bOff">切断</button><button id="bFull">全画面にする</button></div>
 <p id="msg" style="font-size:14px;color:var(--warn);margin:8px 0 0;white-space:pre-line"></p>
 <p class="note">接続できたら、この画面は自動で閉じてメーターに戻ります。「全画面にする」で、ブラウザの上下のバーを隠せます（使えない場合もあります）。</p>
@@ -453,6 +455,25 @@ async function connect(){
   else say('接続できませんでした：'+(e.message||e.name)+'\nアダプターを一度抜いて10秒待って挿し直すか、スマホのBluetoothを一度オフ→オンにしてから、もう一度押してください。');
  }finally{linking=false}
 }
+let autoOn=true;try{autoOn=localStorage.getItem('obdAuto')!=='off'}catch(e){}
+async function autoConnect(){
+ if(!autoOn||!navigator.bluetooth)return;
+ if(!navigator.bluetooth.getDevices){$('autoNote').textContent='このスマホのChromeでは自動接続が使えないようです。「接続する」を押してください。';return}
+ let ds=[];try{ds=await navigator.bluetooth.getDevices()}catch(e){}
+ if(!ds.length){$('autoNote').textContent='一度「接続する」でアダプターを選ぶと、次から自動でつなぎます。';return}
+ dev=ds[0];userOff=false;
+ for(let i=1;i<=12&&autoOn&&!userOff&&!demoT;i++){
+  if(dev.gatt.connected&&running)return;
+  if(linking){await sleep(1000);continue}
+  status('前回のアダプターに自動でつないでいます…（'+i+'/12）');
+  linking=true;
+  try{await link(dev);linking=false;return}catch(e){linking=false}
+  await sleep(5000);
+ }
+ if(!running&&!demoT&&!userOff)status('自動でつながりませんでした（「設定」→「接続する」）','err');
+}
+function showAuto(){const b=$('bAuto');b.setAttribute('aria-pressed',autoOn);b.textContent='起動したら自動で接続：'+(autoOn?'ON':'OFF')}
+addEventListener('pointerdown',()=>unlock(),{once:true});
 addEventListener('pagehide',()=>{userOff=true;try{if(dev?.gatt.connected)dev.gatt.disconnect()}catch(e){}});
 
 async function loop(){
@@ -535,7 +556,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.21-8';
+const APP_VER='2026.12.21-9';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -558,6 +579,9 @@ showPred();
 $('bPred').addEventListener('click',()=>{pred=!pred;try{localStorage.setItem('obdPred',pred?'on':'off')}catch(e){}showPred();kick()});
 $('smR').value=smK;$('smV').textContent=smK.toFixed(1);
 $('smR').addEventListener('input',e=>{smK=Math.round(parseFloat(e.target.value)*10)/10;$('smV').textContent=smK.toFixed(1);try{localStorage.setItem('obdSmooth',smK)}catch(x){}});
+showAuto();
+$('bAuto').addEventListener('click',()=>{autoOn=!autoOn;try{localStorage.setItem('obdAuto',autoOn?'on':'off')}catch(e){}showAuto()});
+setTimeout(autoConnect,300);
 $('bCon').addEventListener('click',connect);
 $('kLim').addEventListener('input',e=>{
  const raw=e.target.value.trim(),v=Number(raw);
