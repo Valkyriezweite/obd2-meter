@@ -142,6 +142,13 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <p class="note">「自動」だと、上の時刻で昼（黒地に白文字）と夜（緑のバックライト風）が切り替わります。最初は6:00と18:00にしてあります。</p>
 </section>
 <style>.tm{font:inherit;font-size:18px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}</style>
+<section class="set" id="updSec" aria-label="アプリの更新" hidden>
+<h2>アプリの更新</h2>
+<p style="margin:0 0 8px">今の版：<span id="ver"></span></p>
+<div class="fonts"><button id="bUpd">更新を探す</button><button id="bReload" hidden class="main">開き直して新しい版にする</button></div>
+<p id="updMsg" aria-live="polite" style="font-size:14px;margin:8px 0 0"></p>
+<p class="note">ふだんは保存してある版がすぐ開き、新しい版は裏で取ってきて次に開いたときに使います。すぐ新しくしたいときは、ネットにつながった状態でこのボタンを押してください。</p>
+</section>
 <section class="dtc" id="dtc" aria-label="エラーコード">
 <h2>エラーコード（警告灯の理由）</h2>
 <p id="mil" class="note">接続後に「読み取る」を押してください。</p>
@@ -302,52 +309,88 @@ async function pid(cmd){
  return b;
 }
 
-async function connect(){
- unlock();stopDemo();say('');
- if(!navigator.bluetooth){say('この画面ではBluetoothが使えません。AndroidのChromeで、このページのリンクを直接開いてください。');return}
- try{
-  status('接続先を選んでください…');
-  dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
-  status('接続中…');
-  const gatt=await dev.gatt.connect();
-  tx=rx=null;
-  for(const u of SVC){
-   let s;try{s=await gatt.getPrimaryService(u)}catch(e){continue}
-   for(const c of await s.getCharacteristics()){
-    const p=c.properties;
-    if(!rx&&(p.notify||p.indicate))rx=c;
-    if(!tx&&(p.write||p.writeWithoutResponse)){tx=c;useNoResp=!p.write}
-   }
-   if(tx&&rx)break;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let userOff=false,linking=false,loopId=0;
+async function gattConnect(d){
+ let err;
+ for(let i=0;i<3;i++){
+  try{if(d.gatt.connected){d.gatt.disconnect();await sleep(500)}return await d.gatt.connect()}catch(e){err=e;await sleep(1000)}
+ }
+ throw err;
+}
+async function link(d){
+ status('接続中…');
+ running=false;
+ if(rx){try{rx.removeEventListener('characteristicvaluechanged',onData);await rx.stopNotifications()}catch(e){}}
+ const gatt=await gattConnect(d);
+ tx=rx=null;
+ for(const u of SVC){
+  let s;try{s=await gatt.getPrimaryService(u)}catch(e){continue}
+  for(const c of await s.getCharacteristics()){
+   const p=c.properties;
+   if(!rx&&(p.notify||p.indicate))rx=c;
+   if(!tx&&(p.write||p.writeWithoutResponse)){tx=c;useNoResp=!p.write}
   }
-  if(!tx||!rx)throw new Error('NOCHAR');
-  await rx.startNotifications();
-  rx.addEventListener('characteristicvaluechanged',onData);
-  dev.addEventListener('gattserverdisconnected',()=>{running=false;stopChime();status('切断されました','err')});
-  status('初期設定中…');
-  await send('ATZ',3000);
-  for(const c of['ATE0','ATL0','ATS0','ATH0','ATSP0'])await send(c);
-  status('車を探しています…（エンジンをかけてください）');
-  await send('0100',10000);
-  const dp=(await send('ATDPN')).toUpperCase().replace(/[^0-9A-F]/g,'').replace(/^A/,'');
-  isCan=parseInt(dp,16)>=6;
-  const b=await pid('0133');if(b&&b[0]>60)baro=b[0];
-  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
-  status('接続中','on');closePanel();
-  $('mil').textContent='「読み取る」を押すとエラーコードを調べます。';
-  loop();
+  if(tx&&rx)break;
+ }
+ if(!tx||!rx)throw new Error('NOCHAR');
+ await rx.startNotifications();
+ rx.addEventListener('characteristicvaluechanged',onData);
+ if(!d._obd){d._obd=1;d.addEventListener('gattserverdisconnected',onLost)}
+ buf='';pending=null;
+ status('初期設定中…');
+ await send('ATZ',3000);
+ for(const c of['ATE0','ATL0','ATS0','ATH0','ATSP0'])await send(c);
+ status('車を探しています…（エンジンをかけてください）');
+ await send('0100',10000);
+ const dp=(await send('ATDPN')).toUpperCase().replace(/[^0-9A-F]/g,'').replace(/^A/,'');
+ isCan=parseInt(dp,16)>=6;
+ const b=await pid('0133');if(b&&b[0]>60)baro=b[0];
+ for(const k in fails)delete fails[k];
+ try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
+ status('接続中','on');closePanel();say('');
+ $('mil').textContent='「読み取る」を押すとエラーコードを調べます。';
+ loop();
+}
+async function onLost(){
+ running=false;stopChime();
+ if(userOff||linking)return;
+ for(let i=1;i<=5&&!userOff;i++){
+  status('切れました。つなぎ直しています…（'+i+'/5）','err');
+  await sleep(3000);
+  if(userOff)return;
+  try{linking=true;await link(dev);linking=false;return}catch(e){linking=false}
+ }
+ if(!userOff)status('切断されました（「接続する」でつなぎ直せます）','err');
+}
+async function connect(){
+ unlock();stopDemo();say('');userOff=false;
+ if(!navigator.bluetooth){say('この画面ではBluetoothが使えません。AndroidのChromeで、このページのリンクを直接開いてください。');return}
+ if(linking)return;
+ linking=true;
+ try{
+  if(!dev&&navigator.bluetooth.getDevices){try{const ds=await navigator.bluetooth.getDevices();if(ds.length)dev=ds[0]}catch(e){}}
+  let done=false;
+  if(dev){try{status('前回のアダプターにつないでいます…');await link(dev);done=true}catch(e){if(e.message==='NOCHAR')throw e}}
+  if(!done){
+   status('接続先を選んでください…');
+   const d=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:SVC});
+   if(dev&&dev!==d&&dev.gatt.connected)dev.gatt.disconnect();
+   dev=d;await link(dev);
+  }
  }catch(e){
   status('未接続','err');
   if(e.name==='NotFoundError')say('接続先の選択がキャンセルされました。');
   else if(e.name==='SecurityError'||e.name==='NotAllowedError')say('この画面の中ではBluetoothが許可されていません。AndroidのChromeで、このページのリンクを直接開いてください。');
   else if(e.message==='NOCHAR')say('このアダプターの通信口が見つかりませんでした。BLE対応のELM327か確認してください。');
-  else say('接続できませんでした：'+e.message);
- }
+  else say('接続できませんでした：'+(e.message||e.name)+'\nアダプターを一度抜いて10秒待って挿し直すか、スマホのBluetoothを一度オフ→オンにしてから、もう一度押してください。');
+ }finally{linking=false}
 }
+addEventListener('pagehide',()=>{userOff=true;try{if(dev?.gatt.connected)dev.gatt.disconnect()}catch(e){}});
 
 async function loop(){
- running=true;let n=0;
- while(running){
+ running=true;let n=0;const id=++loopId;
+ while(running&&id===loopId){
   if(busy){await new Promise(r=>setTimeout(r,200));continue}
   const sp=await pid('010D'),rp=await pid('010C'),mp=await pid('010B');
   setG('gSpd',sp?sp[0]:null);checkSpeed(sp?sp[0]:null);
@@ -402,7 +445,7 @@ function demo(){
   const spd=60+50*Math.sin(t/6);setG('gSpd',spd);checkSpeed(spd);setG('gRpm',1.2+thr*6.8);setG('gBst',-0.65+thr*1.6);setG('gTmp',86+3*Math.sin(t/10));setVolt(14.1+0.1*Math.sin(t));setMil(false)},300);
 }
 function stopDemo(){if(!demoT)return;clearInterval(demoT);stopChime();demoT=null;$('demoTag').style.display='none';$('bDemo').textContent='デモ表示';status('未接続');for(const id in GA)setG(id,null);setVolt(null);setMil(null)}
-function off(){stopDemo();stopChime();running=false;try{lock?.release()}catch(e){}lock=null;if(dev?.gatt.connected)dev.gatt.disconnect();status('未接続')}
+function off(){userOff=true;stopDemo();stopChime();running=false;try{lock?.release()}catch(e){}lock=null;if(dev?.gatt.connected)dev.gatt.disconnect();status('未接続')}
 
 function openPanel(){$('panel').hidden=false;document.body.style.overflow='hidden'}
 function closePanel(){$('panel').hidden=true;document.body.style.overflow=''}
@@ -421,6 +464,22 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
+const APP_VER='2026.12.21-2';
+$('ver').textContent=APP_VER;
+if('caches'in window&&navigator.serviceWorker?.controller)$('updSec').hidden=false;
+$('bUpd').addEventListener('click',async()=>{
+ const m=$('updMsg');m.style.color='';m.textContent='確認中…';
+ try{
+  const r=await fetch('index.html?check='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;
+  const html=await r.text(),v=(html.match(/APP_VER='([^']+)'/)||[])[1];
+  if(!v||v===APP_VER){m.textContent='最新版です。';return}
+  const c=await caches.open('obd2-v2'),opt={headers:{'Content-Type':'text/html; charset=utf-8'}};
+  await c.put('./',new Response(html,opt));await c.put('index.html',new Response(html,opt));
+  try{(await navigator.serviceWorker.getRegistration())?.update()}catch(e){}
+  m.textContent='新しい版（'+v+'）を取ってきました。下のボタンで開き直してください。';$('bReload').hidden=false;
+ }catch(e){m.style.color='var(--warn)';m.textContent='ネットにつながっていないようです。電波のある場所で、もう一度押してください。'}
+});
+$('bReload').addEventListener('click',()=>location.reload());
 $('bCon').addEventListener('click',connect);
 $('kLim').addEventListener('input',e=>{
  const raw=e.target.value.trim(),v=Number(raw);
