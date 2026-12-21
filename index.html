@@ -118,6 +118,12 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <p id="rBstE" class="er" aria-live="polite"></p>
 <p class="note">車に合わせて変えてください。入れた時点でメーターに反映され、このスマホが覚えておきます。赤ゾーンが目盛りの外になるときは、目盛りも自動で広がります。</p>
 </section>
+<section class="set" aria-label="針の動き">
+<h2>針の動き</h2>
+<p class="lbl" style="margin:0">なめらかさ（タップで選ぶ）</p>
+<div class="fonts" id="smooth"></div>
+<p class="note">「なめらか」ほど針がスーッと動きますが、実際の値より少し遅れて動きます。「反応重視」は遅れが少ないかわりに、少しカクつきます。</p>
+</section>
 <style>.rz{width:140px;font:inherit;font-size:18px;min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--field);color:var(--ink)}.rz::placeholder{color:#8a949c}.rz[aria-invalid=true]{border-color:var(--bad)}.er{font-size:13px;color:var(--bad);margin:4px 0 10px;min-height:1em}</style>
 <section class="set" aria-label="メーターの文字">
 <h2>スピードメーターの文字</h2>
@@ -199,24 +205,28 @@ function build(id){
 for(const id in GA)build(id);
 const NS={};let rafOn=false,lastF=0;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SM=[['反応重視',0.5],['標準',1],['なめらか',1.6]];
+let smK=1;try{const k=+localStorage.getItem('obdSmooth');if(SM.some(x=>x[1]===k))smK=k}catch(e){}
+const clampG=(g,v)=>Math.min(g.max,Math.max(g.min,v));
+function rampAt(st,now){const dur=Math.max(40,st.iv*smK),f=Math.min(1,(now-st.t0)/dur);return st.from+(st.to-st.from)*f}
 function setG(id,v){
  const g=GA[id],n=$(id+'N'),t=$(id+'V'),now=performance.now();
- const st=NS[id]||(NS[id]={d:g.min,t:null,last:0,iv:400});
+ const st=NS[id]||(NS[id]={d:g.min,from:g.min,to:g.min,t0:now,last:0,iv:400});
  if(v!=null){const dt=now-st.last;if(st.last&&dt>30&&dt<3000)st.iv=st.iv*0.7+dt*0.3;st.last=now}
- st.t=v;
+ st.from=rampAt(st,now);st.to=v==null?g.min:clampG(g,v);st.t0=now;
  if(v==null){t.textContent='--';n.classList.remove('hot');t.classList.remove('hot')}
  else{t.textContent=g.f(v);const hot=g.red!=null&&v>=g.red;n.classList.toggle('hot',hot);t.classList.toggle('hot',hot)}
  kick();
 }
 function kick(){if(!rafOn){rafOn=true;lastF=0;requestAnimationFrame(frame)}}
 function frame(ts){
- const dt=lastF?Math.min(100,ts-lastF):16;lastF=ts;let moving=false;
+ const now=performance.now(),dt=lastF?Math.min(100,ts-lastF):16;lastF=ts;let moving=false;
  for(const id in NS){
   const st=NS[id],g=GA[id],n=$(id+'N');if(!n)continue;
-  const tgt=st.t==null?g.min:Math.min(g.max,Math.max(g.min,st.t));
-  const tau=calm?1:Math.max(60,st.iv*0.45);
-  st.d+=(tgt-st.d)*(1-Math.exp(-dt/tau));
-  if(Math.abs(tgt-st.d)>(g.max-g.min)*0.0005)moving=true;else st.d=tgt;
+  st.to=clampG(g,st.to);
+  const goal=calm?st.to:rampAt(st,now);
+  st.d+=(goal-st.d)*(calm?1:1-Math.exp(-dt/45));
+  if(Math.abs(st.to-st.d)>(g.max-g.min)*0.0005)moving=true;else st.d=st.to;
   n.style.transform=`rotate(${ang(g,st.d)}deg)`;
  }
  if(moving)requestAnimationFrame(frame);else rafOn=false;
@@ -504,7 +514,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.21-3';
+const APP_VER='2026.12.21-4';
 $('ver').textContent=APP_VER;
 if('caches'in window&&navigator.serviceWorker?.controller)$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -520,6 +530,8 @@ $('bUpd').addEventListener('click',async()=>{
  }catch(e){m.style.color='var(--warn)';m.textContent='ネットにつながっていないようです。電波のある場所で、もう一度押してください。'}
 });
 $('bReload').addEventListener('click',()=>location.reload());
+$('smooth').innerHTML=SM.map(([n,k])=>`<button type="button" data-k="${k}" aria-pressed="${k===smK}">${n}</button>`).join('');
+$('smooth').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;smK=+b.dataset.k;try{localStorage.setItem('obdSmooth',smK)}catch(x){}for(const c of $('smooth').children)c.setAttribute('aria-pressed',+c.dataset.k===smK)});
 $('bCon').addEventListener('click',connect);
 $('kLim').addEventListener('input',e=>{
  const raw=e.target.value.trim(),v=Number(raw);
