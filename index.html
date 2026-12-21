@@ -39,7 +39,14 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 .cell{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;overflow:hidden}
 .cell svg{width:100%;height:100%;flex:1 1 0;min-height:0}
 #cSpd{grid-row:1/3;padding:6px}
-#cVolt{width:100%;display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding:6px 10px 2px}
+#cVolt{width:100%;border-top:1px solid var(--line);padding:6px 10px 2px}
+.vrow{display:flex;justify-content:space-between;align-items:baseline}
+#led{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:3px;margin-top:2px}
+#led i{height:12px;border-radius:2px;background:var(--trk);transition:background .2s}
+#led i.r{background:var(--bad)}#led i.y{background:#ffb020}#led i.g{background:var(--ok)}
+:root:not([data-mode=day]) #led i.r,:root:not([data-mode=day]) #led i.y,:root:not([data-mode=day]) #led i.g{box-shadow:0 0 6px currentColor}
+#led i.r{color:var(--bad)}#led i.y{color:#ffb020}#led i.g{color:var(--ok)}
+.vsc{display:flex;justify-content:space-between;font-size:11px;color:var(--sub);margin-top:1px}
 #vVolt{font-size:34px}#cVolt.warn #vVolt{color:var(--warn)}
 .u{font-size:14px;color:var(--sub);margin-left:3px}
 #cMil{gap:6px;text-align:center}
@@ -51,7 +58,7 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 </style>
 <section id="dash" aria-label="メーター">
 <div class="cell" id="cSpd"><svg id="gSpd" viewBox="0 0 200 175"></svg>
-<div id="cVolt"><span class="lbl">バッテリー電圧</span><span><span id="vVolt" class="num">--</span><span class="u">V</span></span></div></div>
+<div id="cVolt"><div class="vrow"><span class="lbl">バッテリー電圧</span><span><span id="vVolt" class="num">--</span><span class="u">V</span></span></div><div id="led" aria-hidden="true"></div><div class="vsc"><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span></div></div></div>
 <div class="cell"><svg id="gRpm" viewBox="0 0 200 175"></svg></div>
 <div class="cell"><svg id="gBst" viewBox="0 0 200 175"></svg></div>
 <div class="cell"><svg id="gTmp" viewBox="0 0 200 175"></svg></div>
@@ -536,7 +543,12 @@ async function loop(){
   n++;await new Promise(r=>setTimeout(r,40));
  }
 }
-function setVolt(v){$('vVolt').textContent=v==null?'--':v.toFixed(1);$('cVolt').className=v!=null&&(v<11.8||v>15.2)?'warn':''}
+$('led').innerHTML='<i></i>'.repeat(20);
+function setVolt(v){
+ $('vVolt').textContent=v==null?'--':v.toFixed(1);$('cVolt').className=v!=null&&v<11.8?'warn':'';
+ const L=$('led').children;
+ for(let i=0;i<20;i++){const x=10+i*0.25;L[i].className=v!=null&&x<v?(x<11.8?'r':x<12.4?'y':'g'):''}
+}
 function setMil(on){$('milTxt').textContent=on==null?'--':on?'点灯中':'消灯';$('cMil').className='cell'+(on==null?'':on?' on':' off')}
 
 function code(b1,b2){return 'PCBU'[b1>>6]+((b1>>4)&3)+(b1&15).toString(16).toUpperCase()+b2.toString(16).toUpperCase().padStart(2,'0')}
@@ -597,7 +609,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.21-11';
+const APP_VER='2026.12.21-12';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
