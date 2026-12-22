@@ -73,7 +73,7 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:center"><button id="bDtc2">コードを読む</button><button id="bSet">設定</button></div></div>
 <div id="toast" aria-live="polite"></div>
 </section>
-<div id="hold" hidden><svg id="gSpd" viewBox="0 0 200 175"></svg><svg id="gRpm" viewBox="0 0 200 175"></svg><svg id="gBst" viewBox="0 0 200 175"></svg><svg id="gTmp" viewBox="0 0 200 175"></svg><svg id="gIat" viewBox="0 0 200 175"></svg><svg id="gOil" viewBox="0 0 200 175"></svg></div>
+<div id="hold" hidden><svg id="gSpd" viewBox="0 0 200 175"></svg><svg id="gRpm" viewBox="0 0 200 175"></svg><svg id="gBst" viewBox="0 0 200 175"></svg><svg id="gTmp" viewBox="0 0 200 175"></svg><svg id="gIat" viewBox="0 0 200 175"></svg><svg id="gOil" viewBox="0 0 200 175"></svg><svg id="gEgt" viewBox="0 0 200 175"></svg><svg id="gAfr" viewBox="0 0 200 175"></svg></div>
 
 <style>
 .dtc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
@@ -220,10 +220,13 @@ const GA={
  gBst:{n:'ブースト',u:'kg/cm²',min:-1,max:1.5,step:0.5,lab:1,red:0.9,zero:true,vs:25,f:v=>(v>0?'+':'')+v.toFixed(2)},
  gTmp:{n:'水温',u:'℃',min:40,max:130,step:30,lab:1,red:110,f:v=>Math.round(v)},
  gIat:{n:'吸気温',u:'℃',min:0,max:100,step:20,lab:1,red:60,f:v=>Math.round(v)},
- gOil:{n:'油温',u:'℃',min:40,max:160,step:30,lab:1,red:130,f:v=>Math.round(v)}
+ gOil:{n:'油温',u:'℃',min:40,max:160,step:30,lab:1,red:130,f:v=>Math.round(v)},
+ gEgt:{n:'排気温',u:'℃',min:200,max:1000,step:200,lab:1,red:900,vs:27,f:v=>Math.round(v)},
+ gAfr:{n:'空燃比',u:'A/F',min:10,max:20,step:2,lab:1,red:15.5,yel:12,f:v=>v.toFixed(1)}
 };
 var pat=1,logoOK=false;try{if(localStorage.getItem('obdPat')==='2')pat=2}catch(e){}
-const PATS={1:['gSpd','gRpm','gBst','gTmp'],2:['gBst','gTmp','gOil','gIat']};
+const PATS={1:['gSpd','gRpm','gBst','gTmp'],2:['gBst','gEgt','gAfr','gTmp']};
+let afrPid='0134';
 const bigId=()=>PATS[pat][0];
 const NA={};
 const A0=-225,A1=45,C=100,CY=100,GK=5;
@@ -239,6 +242,7 @@ cfgRed();
 function build(id){
  const g=GA[id];let s=`<path class="trk" d="${arc(A0,A1,84)}" stroke-width="6" fill="none"/>`;
  if(g.red!=null)s+=`<path d="${arc(ang(g,g.red),A1,84)}" stroke="#ff4d4d" stroke-width="6" fill="none"/>`;
+ if(g.yel!=null)s+=`<path d="${arc(A0,ang(g,g.yel),84)}" stroke="#ffb020" stroke-width="6" fill="none"/>`;
  const sub=g.step/2;
  for(let v=g.min;v<=g.max+1e-9;v+=sub){const major=Math.abs(((v-g.min)/g.step)-Math.round((v-g.min)/g.step))<1e-6,a=ang(g,v),[x1,y1]=pt(a,82),[x2,y2]=pt(a,major?70:76);
   s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${g.zero&&Math.abs(v)<1e-9?'tz':'tk'}" stroke-width="${major?2.5:1.5}"/>`;
@@ -428,7 +432,7 @@ function raw(cmd,ms){
   (useNoResp?tx.writeValueWithoutResponse(data):tx.writeValue(data)).catch(()=>{});
  });
 }
-const PL={'0D':1,'0C':2,'0B':1};
+const PL={'0D':1,'0C':2,'0B':1,'34':4,'24':4};
 function parseMulti(r){
  const u=r.toUpperCase();if(/NO DATA|ERROR|\?|UNABLE|STOPPED/.test(u))return {};
  const lines=u.replace(/SEARCHING\.\.\./g,'').split(/[\r\n]+/).map(x=>x.replace(/\s/g,'')).filter(x=>x&&!/^[0-9A-F]{3}$/.test(x)).map(x=>x.replace(/^[0-9A-F]:/,''));
@@ -462,7 +466,13 @@ async function readSupported(){
   if(!got||!next)break;
  }
  SUP=set.size?set:null;
- if(SUP){if(!SUP.has(0x5C))setNA('gOil');if(!SUP.has(0x0F))setNA('gIat')}
+ for(const k in NA)delete NA[k];
+ if(SUP){
+  if(!SUP.has(0x5C))NA.gOil=1;if(!SUP.has(0x0F))NA.gIat=1;if(!SUP.has(0x3C))NA.gEgt=1;
+  if(SUP.has(0x34))afrPid='0134';else if(SUP.has(0x24))afrPid='0124';else NA.gAfr=1;
+ }
+ for(const id of ['gOil','gIat','gEgt','gAfr']){build(id);setG(id,null)}
+ applyFont();kick();
  showSup();
 }
 function showSup(){
@@ -472,13 +482,14 @@ function showSup(){
  el.textContent='';const ul=document.createElement('ul');ul.style.cssText='margin:6px 0 0;padding-left:1.2em;columns:2;column-gap:16px';
  for(const n of names){const li=document.createElement('li');li.textContent=n;ul.append(li)}
  el.append(ul);
- const o=document.createElement('p');o.className='note';o.textContent='油温：'+(SUP.has(0x5C)?'対応しています':'非対応')+'／吸気温：'+(SUP.has(0x0F)?'対応しています':'非対応');el.append(o);
+ const o=document.createElement('p');o.className='note';const yn=x=>SUP.has(x)?'対応':'非対応';o.textContent='排気温（触媒の温度）：'+yn(0x3C)+'／空燃比：'+(SUP.has(0x34)||SUP.has(0x24)?'対応':'非対応')+'／吸気温：'+yn(0x0F)+'／油温：'+yn(0x5C);el.append(o);
 }
+ const failT={};
 async function pid(cmd,sfx){
- if((fails[cmd]||0)>=3)return null;
+ if((fails[cmd]||0)>=3){if(performance.now()-(failT[cmd]||0)<20000)return null;fails[cmd]=0}
  const r=(await send(cmd+(sfx||''))).toUpperCase().replace(/SEARCHING\.\.\./g,'');
  const hex=r.replace(/[^0-9A-F]/g,''),key='41'+cmd.slice(2),i=hex.indexOf(key);
- if(/NO DATA|ERROR|\?|UNABLE|STOPPED/.test(r)||i<0){fails[cmd]=(fails[cmd]||0)+1;return null}
+ if(/NO DATA|ERROR|\?|UNABLE|STOPPED/.test(r)||i<0){fails[cmd]=(fails[cmd]||0)+1;if(fails[cmd]>=3)failT[cmd]=performance.now();return null}
  fails[cmd]=0;
  const b=[];for(let j=i+4;j+2<=hex.length&&b.length<4;j+=2)b.push(parseInt(hex.substr(j,2),16));
  return b;
@@ -589,11 +600,14 @@ async function loop(){
  while(running&&id===loopId){
   if(busy){await new Promise(r=>setTimeout(r,200));continue}
   if(pat===2){
-   const mp=await pid('010B',sfx);setG('gBst',mp?(mp[0]-baro)/98.0665:null);
+   let mp=null,af=null;
+   if(qmode==='multi'&&!NA.gAfr){const m=parseMulti(await send('010B'+afrPid.slice(2)));mp=m['0B']||null;af=m[afrPid.slice(2)]||null;if(!mp){if(++mf>=3){qmode='single';mf=0}}else mf=0}
+   else{mp=await pid('010B',sfx);if(!NA.gAfr)af=await pid(afrPid,sfx)}
+   setG('gBst',mp?(mp[0]-baro)/98.0665:null);
+   if(!NA.gAfr)setG('gAfr',af&&af.length>=2?Math.min(25,(af[0]*256+af[1])*2/65536*14.7):null);
    if(n%8===0){
     const c=await pid('0105');setG('gTmp',c?c[0]-40:null);
-    if(!NA.gIat){const ia=await pid('010F');if(ia)setG('gIat',ia[0]-40);else if((fails['010F']||0)>=3){setNA('gIat');setG('gIat',null)}}
-    if(!NA.gOil){const o=await pid('015C');if(o)setG('gOil',o[0]-40);else if((fails['015C']||0)>=3){setNA('gOil');setG('gOil',null)}}
+    if(!NA.gEgt){const e=await pid('013C');setG('gEgt',e&&e.length>=2?(e[0]*256+e[1])/10-40:null)}
     const r=await send('ATRV'),mv=r.match(/(\d+(\.\d+)?)\s*V/i);setVolt(mv?parseFloat(mv[1]):null);
     const m=await pid('0101');setMil(m?!!(m[0]&0x80):null);
    }
@@ -657,7 +671,7 @@ function demo(){
  let t=0;
  sweepNow();
  demoT=setInterval(()=>{t+=0.3;const thr=(Math.sin(t/2)+1)/2;
-  const spd=60+50*Math.sin(t/6);setG('gSpd',spd);if(pat===1)checkSpeed(spd);setG('gIat',32+6*Math.sin(t/7));setG('gOil',98+6*Math.sin(t/9));setG('gRpm',1.2+thr*6.8);setG('gBst',-0.65+thr*1.6);setG('gTmp',86+3*Math.sin(t/10));setVolt(14.1+0.1*Math.sin(t));setMil(false)},300);
+  const spd=60+50*Math.sin(t/6);setG('gSpd',spd);if(pat===1)checkSpeed(spd);setG('gEgt',620+120*thr);setG('gAfr',14.7-2.6*thr+0.2*Math.sin(t*3));setG('gRpm',1.2+thr*6.8);setG('gBst',-0.65+thr*1.6);setG('gTmp',86+3*Math.sin(t/10));setVolt(14.1+0.1*Math.sin(t));setMil(false)},300);
 }
 function stopDemo(){if(!demoT)return;clearInterval(demoT);stopChime();demoT=null;$('demoTag').style.display='none';$('bDemo').textContent='デモ表示';status('未接続');for(const id in GA)setG(id,null);setVolt(null);setMil(null)}
 function off(){userOff=true;stopDemo();stopChime();running=false;try{lock?.release()}catch(e){}lock=null;if(dev?.gatt.connected)dev.gatt.disconnect();status('未接続')}
@@ -679,7 +693,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.22-1';
+const APP_VER='2026.12.22-2';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -734,7 +748,7 @@ setTimeout(autoConnect,300);
 function switchPat(){
  pat=pat===1?2:1;try{localStorage.setItem('obdPat',pat)}catch(e){}
  applyPat();
- const t=$('toast');t.textContent=pat===1?'パターン1：スピード・回転数・ブースト・水温':'パターン2：ブースト・水温・油温・吸気温';t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1400);
+ const t=$('toast');t.textContent=pat===1?'パターン1：スピード・回転数・ブースト・水温':'パターン2：ブースト・排気温・空燃比・水温';t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1400);
 }
 $('bSup').addEventListener('click',async()=>{if(!tx||!dev?.gatt.connected){$('supList').textContent='先に車につないでください。';return}busy=true;$('supList').textContent='調べています…';await sleep(400);await readSupported();busy=false});
 showSup();
