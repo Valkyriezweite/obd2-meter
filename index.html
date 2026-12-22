@@ -35,11 +35,13 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <main>
 
 <style>
-#dash{position:relative;touch-action:none;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:6px;height:100%}
+#dash{position:relative;touch-action:none;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'big a b' 'big c m';gap:6px;height:100%}
+#dash.mir{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr);grid-template-areas:'b a big' 'm c big'}
+#cA{grid-area:a}#cB{grid-area:b}#cC{grid-area:c}#cMil{grid-area:m}
 .cell{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;overflow:hidden}
 .cell svg{width:100%;height:100%;flex:1 1 0;min-height:0}
 .slot{flex:1 1 0;min-height:0;width:100%;display:flex}.slot svg{flex:1 1 0}
-#cBig{grid-row:1/3;padding:6px}
+#cBig{grid-area:big;padding:6px}
 #cVolt{width:100%;border-top:1px solid var(--line);padding:6px 10px 2px;display:flex;align-items:center;gap:12px}
 .vbar{flex:1;min-width:0}
 .vval{white-space:nowrap}
@@ -58,15 +60,15 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 #toast.show{opacity:1}
 #milTxt{font-size:15px;font-weight:600}
 #cMil.on #milIcon,#cMil.on #milTxt{color:var(--warn)}#cMil.off #milIcon,#cMil.off #milTxt{color:var(--ok)}
-@media (orientation:portrait){#dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}#cBig{grid-row:auto;grid-column:1/3}}
+@media (orientation:portrait){#dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}#dash,#dash.mir{grid-template-areas:'big big' 'a b' 'c m'}#dash.mir{grid-template-areas:'big big' 'b a' 'm c';grid-template-columns:repeat(2,minmax(0,1fr))}}
 #stS{font-size:12px;color:var(--sub);min-height:1em}#stS.on{color:var(--ok)}#stS.err{color:var(--bad)}#stS.demo{color:var(--warn)}
 </style>
 <section id="dash" aria-label="メーター" data-pat="1">
 <div class="cell" id="cBig"><div class="slot" id="sBig"></div>
 <div id="cVolt"><div class="vbar"><span class="lbl">バッテリー電圧</span><div id="bar" aria-hidden="true"><div id="barOff"></div></div><div class="vsc"><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span></div></div><span class="vval"><span id="vVolt" class="num">--</span><span class="u">V</span></span></div></div>
-<div class="cell"><div class="slot" id="sA"></div></div>
-<div class="cell"><div class="slot" id="sB"></div></div>
-<div class="cell"><div class="slot" id="sC"></div></div>
+<div class="cell" id="cA"><div class="slot" id="sA"></div></div>
+<div class="cell" id="cB"><div class="slot" id="sB"></div></div>
+<div class="cell" id="cC"><div class="slot" id="sC"></div></div>
 <div class="cell" id="cMil"><svg id="clk" viewBox="0 0 224 84" role="img" aria-label="時計"></svg>
 <div class="mrow"><span id="milIcon" aria-hidden="true">⚠</span><span class="lbl">警告灯</span><span id="milTxt">--</span></div>
 <div id="stS">未接続（「設定」から接続）</div>
@@ -136,6 +138,11 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <div class="row"><input id="rBst" class="rz" type="number" inputmode="decimal" min="0.1" max="3" step="0.1" placeholder="例）0.9" aria-describedby="rBstE"><span class="u">kg/cm²から赤</span></div>
 <p id="rBstE" class="er" aria-live="polite"></p>
 <p class="note">車に合わせて変えてください。入れた時点でメーターに反映され、このスマホが覚えておきます。赤ゾーンが目盛りの外になるときは、目盛りも自動で広がります。</p>
+</section>
+<section class="set" aria-label="画面の左右">
+<h2>画面の左右</h2>
+<div class="fonts"><button type="button" id="bMir" aria-pressed="false">左右を入れ替える：OFF</button></div>
+<p class="note">ONにすると、メーター画面が鏡に映したように左右入れ替わります（大きいメーターが右側になります）。文字は反転しません。</p>
 </section>
 <section class="set" aria-label="スピードメーターの目盛り">
 <h2>スピードメーターの目盛り</h2>
@@ -712,7 +719,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.22-4';
+const APP_VER='2026.12.22-5';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -771,6 +778,10 @@ function switchPat(){
 }
 $('bSup').addEventListener('click',async()=>{if(!tx||!dev?.gatt.connected){$('supList').textContent='先に車につないでください。';return}busy=true;$('supList').textContent='調べています…';await sleep(400);await readSupported();busy=false});
 showSup();showAcc();
+let mir=false;try{mir=localStorage.getItem('obdMir')==='on'}catch(e){}
+function showMir(){$('dash').classList.toggle('mir',mir);const b=$('bMir');b.setAttribute('aria-pressed',mir);b.textContent='左右を入れ替える：'+(mir?'ON':'OFF')}
+showMir();
+$('bMir').addEventListener('click',()=>{mir=!mir;try{localStorage.setItem('obdMir',mir?'on':'off')}catch(e){}showMir()});
 $('bAccReset').addEventListener('click',()=>{accLo=null;accHi=null;try{localStorage.removeItem('obdAccLo');localStorage.removeItem('obdAccHi')}catch(e){}showAcc()});
 $('bCon').addEventListener('click',connect);
 $('kLim').addEventListener('input',e=>{
