@@ -13,7 +13,7 @@
 <style>
 :root{color-scheme:dark;--bg:#030604;--panel:#07100a;--line:#143021;--ink:#b6ffcf;--sub:#4fa673;--acc:#3df08a;--warn:#ffb020;--bad:#ff4d4d;--ok:#3df08a;--trk:#123020;--nd:#9dffc0;--glow:rgba(61,240,138,.55);--field:#040a06}
 :root[data-mode=day]{color-scheme:dark;--bg:#000000;--panel:#0c0d0e;--line:#2a2d31;--ink:#ffffff;--sub:#b5bcc3;--acc:#ffffff;--warn:#ffb020;--ok:#3ddc84;--trk:#26292d;--nd:#ff5a2a;--glow:transparent;--field:#16181a}
-.trk{stroke:var(--trk)}.tk{stroke:var(--sub)}.tz{stroke:var(--ink)}.tl,.un{fill:var(--sub)}.val,.nm,.lg{fill:var(--ink)}.nd{stroke:var(--nd)}.hub{fill:var(--nd)}.nd.hot{stroke:var(--bad)}.gh{stroke:var(--nd);opacity:0;pointer-events:none}.val.hot{fill:var(--bad)}
+.trk{stroke:var(--trk)}.tk{stroke:var(--sub)}.tz{stroke:var(--ink)}.tl,.un{fill:var(--sub)}.val,.nm,.lg{fill:var(--ink)}.nd{stroke:var(--nd)}.hub{fill:var(--nd)}.nd.hot{stroke:var(--bad)}.pk{stroke:var(--warn);opacity:.45}.gh{stroke:var(--nd);opacity:0;pointer-events:none}.val.hot{fill:var(--bad)}
 :root:not([data-mode=day]) .cell svg{filter:drop-shadow(0 0 2px var(--glow)) drop-shadow(0 0 7px rgba(61,240,138,.25))}
 :root:not([data-mode=day]) .cell{background:radial-gradient(circle at 50% 50%,rgba(61,240,138,.09),transparent 68%),var(--panel)}
 :root:not([data-mode=day]) .num{text-shadow:0 0 6px var(--glow)}
@@ -38,7 +38,7 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <main>
 
 <style>
-#dash{position:relative;touch-action:none;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'big a b' 'big c m';gap:6px;height:100%}
+#dash{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'big a b' 'big c m';gap:6px;height:100%}
 #dash.mir{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr);grid-template-areas:'b a big' 'm c big'}
 #cA{grid-area:a}#cB{grid-area:b}#cC{grid-area:c}#cMil{grid-area:m}
 .cell{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;overflow:hidden}
@@ -87,7 +87,7 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <div id="stS">未接続（⚙から接続）</div></div>
 <div id="toast" aria-live="polite"></div>
 </section>
-<div id="hold" hidden><svg id="gSpd" viewBox="0 0 200 175"></svg><svg id="gRpm" viewBox="0 0 200 175"></svg><svg id="gBst" viewBox="0 0 200 175"></svg><svg id="gTmp" viewBox="0 0 200 175"></svg><svg id="gIat" viewBox="0 0 200 175"></svg><svg id="gOil" viewBox="0 0 200 175"></svg><svg id="gEgt" viewBox="0 0 200 175"></svg><svg id="gAfr" viewBox="0 0 200 175"></svg><svg id="gAcc" viewBox="0 0 200 175"></svg></div>
+<div id="hold" hidden><svg id="gSpd" viewBox="0 0 200 175"></svg><svg id="gRpm" viewBox="0 0 200 175"></svg><svg id="gBst" viewBox="0 0 200 175"></svg><svg id="gTmp" viewBox="0 0 200 175"></svg><svg id="gIat" viewBox="0 0 200 175"></svg><svg id="gOil" viewBox="0 0 200 175"></svg><svg id="gEgt" viewBox="0 0 200 175"></svg><svg id="gAfr" viewBox="0 0 200 175"></svg><svg id="gAcc" viewBox="0 0 200 175"></svg><svg id="gThr" viewBox="0 0 200 175"></svg><svg id="gLoad" viewBox="0 0 200 175"></svg><svg id="gIgn" viewBox="0 0 200 175"></svg></div>
 
 <style>
 .dtc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
@@ -151,6 +151,23 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <p id="rBstE" class="er" aria-live="polite"></p>
 <p class="note">車に合わせて変えてください。入れた時点でメーターに反映され、このスマホが覚えておきます。赤ゾーンが目盛りの外になるときは、目盛りも自動で広がります。</p>
 </section>
+<section class="set" id="p3Sec" aria-label="パターン3の中身">
+<h2>パターン3の中身（自由に選べます）</h2>
+<p class="lbl" style="margin:0 0 6px">① 変えたい枠をタップ</p>
+<div id="p3map"></div>
+<p class="lbl" style="margin:12px 0 0">② 入れるメーターを選ぶ</p>
+<div class="fonts" id="p3list"></div>
+<p class="note">ほかの枠で使っているメーターを選ぶと、その枠と入れ替わります。グレーのものは、この車が答えられない項目です。パターン3はメーター画面を左右にスワイプすると出てきます（1→2→3）。</p>
+</section>
+<style>
+#p3map{display:grid;grid-template-columns:1.35fr 1fr 1fr;grid-template-rows:64px 64px;gap:6px;max-width:420px}
+#p3map button{min-height:0;padding:4px;font-size:13px;line-height:1.3}
+#p3map button[aria-pressed=true]{border:2px solid var(--warn);color:var(--warn)}
+#p3map .big{grid-row:1/3}
+#p3map .fix{border:1px dashed var(--line);border-radius:10px;font-size:11px;color:var(--sub);display:flex;align-items:center;justify-content:center;text-align:center}
+#p3list button[aria-pressed=true]{border-color:var(--warn);color:var(--warn)}
+#p3list button:disabled{opacity:.4}
+</style>
 <section class="set" aria-label="画面の左右">
 <h2>画面の左右</h2>
 <div class="fonts"><button type="button" id="bMir" aria-pressed="false">左右を入れ替える：OFF</button></div>
@@ -248,11 +265,22 @@ const GA={
  gOil:{n:'油温',u:'℃',min:40,max:160,step:30,lab:1,red:130,f:v=>Math.round(v)},
  gEgt:{n:'排気温',u:'℃',min:200,max:1000,step:200,lab:1,red:900,vs:27,f:v=>Math.round(v)},
  gAcc:{n:'アクセル開度',u:'%',min:0,max:100,step:20,lab:1,red:null,f:v=>Math.round(v)},
+ gThr:{n:'スロットル開度',u:'%',min:0,max:100,step:20,lab:1,red:null,f:v=>Math.round(v)},
+ gLoad:{n:'エンジン負荷',u:'%',min:0,max:100,step:20,lab:1,red:null,f:v=>Math.round(v)},
+ gIgn:{n:'点火時期',u:'°',min:-10,max:40,step:10,lab:1,red:null,f:v=>v.toFixed(1)},
  gAfr:{n:'空燃比',u:'A/F',min:10,max:20,step:2,lab:1,red:15.5,yel:12,f:v=>v.toFixed(1)}
 };
-var pat=1,logoOK=false;try{if(localStorage.getItem('obdPat')==='2')pat=2}catch(e){}
+var pat=1,logoOK=false;try{const v=localStorage.getItem('obdPat');if(v==='2'||v==='3')pat=+v}catch(e){}
 const PATS={1:['gSpd','gRpm','gBst','gTmp'],2:['gBst','gEgt','gAcc','gTmp']};
 let afrPid='0134',accPid='0149';
+const P3OK=['gSpd','gRpm','gBst','gTmp','gIat','gEgt','gAcc','gThr','gLoad','gIgn','gAfr','gOil'];
+try{const a=JSON.parse(localStorage.getItem('obdP3')||'null');if(Array.isArray(a)&&a.length===4&&a.every(x=>P3OK.includes(x))&&new Set(a).size===4)PATS[3]=a}catch(e){}
+if(!PATS[3])PATS[3]=['gSpd','gRpm','gBst','gTmp'];
+const MET={gSpd:{p:()=>'010D',f:1,c:b=>b[0]},gRpm:{p:()=>'010C',f:1,c:b=>b.length>1?(b[0]*256+b[1])/4/1000:null},gBst:{p:()=>'010B',f:1,c:b=>(b[0]-baro)/98.0665},
+ gTmp:{p:()=>'0105',f:0,c:b=>b[0]-40},gIat:{p:()=>'010F',f:0,c:b=>b[0]-40},gEgt:{p:()=>'013C',f:0,c:b=>b.length>1?(b[0]*256+b[1])/10-40:null},gOil:{p:()=>'015C',f:0,c:b=>b[0]-40},
+ gAcc:{p:()=>accPid,f:1,c:b=>accPct(b[0]*100/255)},gThr:{p:()=>'0111',f:1,c:b=>b[0]*100/255},gLoad:{p:()=>'0104',f:1,c:b=>b[0]*100/255},gIgn:{p:()=>'010E',f:1,c:b=>b[0]/2-64},
+ gAfr:{p:()=>afrPid,f:1,c:b=>b.length>1?Math.min(25,(b[0]*256+b[1])*2/65536*14.7):null}};
+const hasSpd=()=>PATS[pat].includes('gSpd');
 let accLo=null,accHi=null,accSaveT=-1e9;try{const a=parseFloat(localStorage.getItem('obdAccLo')),b=parseFloat(localStorage.getItem('obdAccHi'));if(isFinite(a))accLo=a;if(isFinite(b))accHi=b}catch(e){}
 function accPct(r){
  let ch=false;
@@ -283,6 +311,7 @@ function build(id){
  for(let v=g.min;v<=g.max+1e-9;v+=sub){const major=Math.abs(((v-g.min)/g.step)-Math.round((v-g.min)/g.step))<1e-6,a=ang(g,v),[x1,y1]=pt(a,82),[x2,y2]=pt(a,major?70:76);
   s+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${g.zero&&Math.abs(v)<1e-9?'tz':'tk'}" stroke-width="${major?2.5:1.5}"/>`;
   if(major){const[lx,ly]=pt(a,57);s+=`<text x="${lx}" y="${(+ly+5).toFixed(1)}" text-anchor="middle" class="tl gf" data-s="14" font-size="14" font-weight="600">${(g.zero&&v>0?'+':'')+(+v.toFixed(1))}</text>`}}
+ s+=`<line id="${id}P" class="pk" x1="${C+66}" y1="${CY}" x2="${C+92}" y2="${CY}" stroke-width="4" stroke-linecap="round" style="display:none;transform-origin:${C}px ${CY}px"/>`;
  for(let k=1;k<=GK;k++)s+=`<line id="${id}G${k}" class="gh" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg)"/>`;
  s+=`<line id="${id}N" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" class="nd" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg)"/>`;
  s+=`<circle cx="${C}" cy="${CY}" r="7" class="hub"/>`;
@@ -290,6 +319,7 @@ function build(id){
  s+=`<text x="${C}" y="158" text-anchor="middle" font-size="11" class="un">${g.u}</text><text x="${C}" y="174" text-anchor="middle" font-size="13" class="nm">${g.n}</text>`;
  const el=$(id);el.innerHTML=s;el.setAttribute('role','img');el.setAttribute('aria-label',g.n);
  if(logoOK&&id===bigId())setLogo();
+ if(logoOK)drawPeak();
  if(NA[id])setNA(id);
 }
 function setNA(id){NA[id]=1;const t=$(id+'V');if(t){t.textContent='非対応';t.setAttribute('font-size','24')}}
@@ -297,7 +327,7 @@ for(const id in GA)build(id);
 function applyPat(){
  const ids=PATS[pat];['sBig','sA','sB','sC'].forEach((sl,i)=>$(sl).append($(ids[i])));
  for(const id in GA)if(!ids.includes(id))$('hold').append($(id));
- $('dash').dataset.pat=pat;if(logoOK)setLogo();if(pat===2&&logoOK)stopChime();kick();
+ $('dash').dataset.pat=pat;drawPeak();if(logoOK)setLogo();if(!hasSpd()&&logoOK)stopChime();kick();
 }
 const NS={};let rafOn=false,lastF=0;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -319,7 +349,13 @@ function abUpdate(st,g,z,now){
 }
 function abAt(st,g,now){if(st.ax==null)return st.to;const h=Math.min(now-st.at,Math.max(150,st.iv*1.5));return clampG(g,st.ax+st.av*h)}
 function rampAt(st,now){const dur=Math.max(40,st.iv*smK),f=Math.min(1,(now-st.t0)/dur);return st.from+(st.to-st.from)*f}
+const PK={};
+function drawPeak(){
+ for(const id in GA){const el=$(id+'P');if(!el)continue;const on=PATS[pat].includes(id)&&PK[id]!=null;el.style.display=on?'':'none';if(on)el.style.transform=`rotate(${ang(GA[id],PK[id])}deg)`}
+}
+function resetPeak(all,id){if(all)for(const k in PK)delete PK[k];else delete PK[id||bigId()];drawPeak()}
 function setG(id,v){
+ if(v!=null&&(PK[id]==null||v>PK[id])){PK[id]=v;const el=$(id+'P');if(el&&PATS[pat].includes(id)){el.style.display='';el.style.transform=`rotate(${ang(GA[id],v)}deg)`}}
  const g=GA[id],n=$(id+'N'),t=$(id+'V'),now=performance.now();
  const st=NS[id]||(NS[id]={d:g.min,from:g.min,to:g.min,t0:now,last:0,iv:400});
  if(v!=null){const dt=now-st.last;if(st.last&&dt>30&&dt<3000)st.iv=st.iv*0.7+dt*0.3;st.last=now}
@@ -468,7 +504,7 @@ function raw(cmd,ms){
   (useNoResp?tx.writeValueWithoutResponse(data):tx.writeValue(data)).catch(()=>{});
  });
 }
-const PL={'0D':1,'0C':2,'0B':1,'34':4,'24':4,'49':1,'4A':1,'11':1};
+const PL={'0D':1,'0C':2,'0B':1,'34':4,'24':4,'49':1,'4A':1,'11':1,'04':1,'05':1,'0E':1,'0F':1,'3C':2,'5C':1};
 function parseMulti(r){
  const u=r.toUpperCase();if(/NO DATA|ERROR|\?|UNABLE|STOPPED/.test(u))return {};
  const lines=u.replace(/SEARCHING\.\.\./g,'').split(/[\r\n]+/).map(x=>x.replace(/\s/g,'')).filter(x=>x&&!/^[0-9A-F]{3}$/.test(x)).map(x=>x.replace(/^[0-9A-F]:/,''));
@@ -504,11 +540,13 @@ async function readSupported(){
  SUP=set.size?set:null;
  for(const k in NA)delete NA[k];
  if(SUP){
+  if(!SUP.has(0x11))NA.gThr=1;if(!SUP.has(0x04))NA.gLoad=1;if(!SUP.has(0x0E))NA.gIgn=1;
   if(!SUP.has(0x5C))NA.gOil=1;if(!SUP.has(0x0F))NA.gIat=1;if(!SUP.has(0x3C))NA.gEgt=1;
   if(SUP.has(0x34))afrPid='0134';else if(SUP.has(0x24))afrPid='0124';else NA.gAfr=1;
   if(SUP.has(0x49))accPid='0149';else if(SUP.has(0x4A))accPid='014A';else if(SUP.has(0x11))accPid='0111';else NA.gAcc=1;
  }
- for(const id of ['gOil','gIat','gEgt','gAfr','gAcc']){build(id);setG(id,null)}
+ for(const id of ['gOil','gIat','gEgt','gAfr','gAcc','gThr','gLoad','gIgn']){build(id);setG(id,null)}
+ if(typeof drawP3==='function')drawP3();
  applyFont();kick();
  showSup();
 }
@@ -573,7 +611,7 @@ async function link(d){
  await send('ATAT1');await probe();
  await readSupported();
  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
- status('接続中','on');closePanel();say('');sweepNow();
+ status('接続中','on');closePanel();say('');resetPeak(true);sweepNow();
  $('mil').textContent='「読み取る」を押すとエラーコードを調べます。';
  loop();
 }
@@ -636,6 +674,21 @@ async function loop(){
  running=true;let n=0;const id=++loopId;
  while(running&&id===loopId){
   if(busy){await new Promise(r=>setTimeout(r,200));continue}
+  if(pat===3){
+   const ids=PATS[3].filter(id=>!NA[id]),fast=ids.filter(id=>MET[id].f),slow=ids.filter(id=>!MET[id].f);
+   if(fast.length){
+    let got={};
+    if(qmode==='multi'){const m=parseMulti(await send('01'+fast.map(id=>MET[id].p().slice(2)).join('')));for(const id of fast)got[id]=m[MET[id].p().slice(2)]||null;if(!fast.some(id=>got[id])){if(++mf>=3){qmode='single';mf=0}}else mf=0}
+    else for(const id of fast)got[id]=await pid(MET[id].p(),sfx);
+    for(const id of fast){const b=got[id],v=b?MET[id].c(b):null;setG(id,v);if(id==='gSpd')checkSpeed(v)}
+   }
+   if(n%8===0){
+    for(const id of slow){const b=await pid(MET[id].p());setG(id,b?MET[id].c(b):null)}
+    const r=await send('ATRV'),mv=r.match(/(\d+(\.\d+)?)\s*V/i);setVolt(mv?parseFloat(mv[1]):null);
+    const m=await pid('0101');setMil(m?!!(m[0]&0x80):null);
+   }
+   n++;await new Promise(r=>setTimeout(r,fast.length?30:300));continue;
+  }
   if(pat===2){
    let mp=null,af=null;
    const ak=accPid.slice(2);
@@ -709,9 +762,9 @@ function demo(){
  let t=0;
  sweepNow();
  demoT=setInterval(()=>{t+=0.3;const thr=(Math.sin(t/2)+1)/2;
-  const spd=60+50*Math.sin(t/6);setG('gSpd',spd);if(pat===1)checkSpeed(spd);setG('gEgt',620+120*thr);setG('gAcc',thr*100);setG('gRpm',1.2+thr*6.8);setG('gBst',-0.65+thr*1.6);setG('gTmp',86+3*Math.sin(t/10));setVolt(14.1+0.1*Math.sin(t));setMil(false)},300);
+  const spd=60+50*Math.sin(t/6);setG('gSpd',spd);if(hasSpd())checkSpeed(spd);setG('gThr',8+thr*80);setG('gLoad',20+thr*70);setG('gIgn',12+8*Math.sin(t/3));setG('gIat',32+6*Math.sin(t/7));setG('gAfr',14.7-2*thr);setG('gEgt',620+120*thr);setG('gAcc',thr*100);setG('gRpm',1.2+thr*6.8);setG('gBst',-0.65+thr*1.6);setG('gTmp',86+3*Math.sin(t/10));setVolt(14.1+0.1*Math.sin(t));setMil(false)},300);
 }
-function stopDemo(){if(!demoT)return;clearInterval(demoT);stopChime();demoT=null;$('demoTag').style.display='none';$('bDemo').textContent='デモ表示';status('未接続');for(const id in GA)setG(id,null);setVolt(null);setMil(null)}
+function stopDemo(){if(!demoT)return;clearInterval(demoT);setTimeout(()=>resetPeak(true),50);stopChime();demoT=null;$('demoTag').style.display='none';$('bDemo').textContent='デモ表示';status('未接続');for(const id in GA)setG(id,null);setVolt(null);setMil(null)}
 function off(){userOff=true;stopDemo();stopChime();running=false;try{lock?.release()}catch(e){}lock=null;if(dev?.gatt.connected)dev.gatt.disconnect();status('未接続')}
 
 function openPanel(){$('panel').hidden=false;document.body.style.overflow='hidden'}
@@ -731,7 +784,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.22-10';
+const APP_VER='2026.12.23-2';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -780,16 +833,36 @@ setTimeout(autoConnect,300);
 }
 {
  let sx=0,sy=0,st=0,ok=false;
- $('dash').addEventListener('pointerdown',e=>{ok=!e.target.closest('button');sx=e.clientX;sy=e.clientY;st=performance.now()});
- $('dash').addEventListener('pointerup',e=>{if(!ok)return;ok=false;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)&&performance.now()-st<900)switchPat()});
+ let lp=null;
+ $('dash').addEventListener('pointerdown',e=>{ok=!e.target.closest('button');sx=lx=e.clientX;sy=ly=e.clientY;st=performance.now();clearTimeout(lp);
+  const cell=e.target.closest('#cBig,#cA,#cB,#cC'),gid=cell?.querySelector('.slot svg')?.id;
+  if(ok&&gid)lp=setTimeout(()=>{ok=false;resetPeak(false,gid);const t=$('toast');t.textContent='最高値の印を消しました';t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1200)},1000)});
+ let lx=0,ly=0;
+ function endSwipe(x,y){clearTimeout(lp);lp=null;if(!ok)return;ok=false;const dx=x-sx,dy=y-sy;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)&&performance.now()-st<900)switchPat(dx<0?1:-1)}
+ $('dash').addEventListener('pointermove',e=>{lx=e.clientX;ly=e.clientY;if(lp&&Math.hypot(e.clientX-sx,e.clientY-sy)>12){clearTimeout(lp);lp=null}});
+ $('dash').addEventListener('pointercancel',()=>endSwipe(lx,ly));
+ $('dash').addEventListener('pointerup',e=>endSwipe(e.clientX,e.clientY));
 }
-function switchPat(){
- pat=pat===1?2:1;try{localStorage.setItem('obdPat',pat)}catch(e){}
+function patName(k){return 'パターン'+k+'：'+PATS[k].map(id=>GA[id].n).join('・')}
+function switchPat(dir){
+ pat=((pat-1+(dir<0?-1:1)+3)%3)+1;try{localStorage.setItem('obdPat',pat)}catch(e){}
  applyPat();
- const t=$('toast');t.textContent=pat===1?'パターン1：スピード・回転数・ブースト・水温':'パターン2：ブースト・排気温・アクセル開度・水温';t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1400);
+ const t=$('toast');t.textContent=patName(pat);t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1400);
 }
 $('bSup').addEventListener('click',async()=>{if(!tx||!dev?.gatt.connected){$('supList').textContent='先に車につないでください。';return}busy=true;$('supList').textContent='調べています…';await sleep(400);await readSupported();busy=false});
 showSup();showAcc();
+let p3sel=0;
+function drawP3(){
+ const L=['大きい枠','右上の左','右上の右','右下の左'],a=PATS[3];
+ const b=(i,cls)=>`<button type="button" class="${cls||''}" data-i="${i}" aria-pressed="${i===p3sel}"><span class="lbl" style="display:block;font-size:11px">${L[i]}</span>${GA[a[i]].n}</button>`;
+ $('p3map').innerHTML=b(0,'big')+b(1)+b(2)+b(3)+'<div class="fix">警告灯・時計（固定）</div>';
+ $('p3list').innerHTML=P3OK.map(id=>`<button type="button" data-id="${id}" aria-pressed="${a[p3sel]===id}" ${NA[id]?'disabled':''}>${GA[id].n}${NA[id]?'（非対応）':''}</button>`).join('');
+}
+$('p3map').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;p3sel=+b.dataset.i;drawP3()});
+$('p3list').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const id=b.dataset.id,a=PATS[3],j=a.indexOf(id);
+ if(j>=0&&j!==p3sel)a[j]=a[p3sel];a[p3sel]=id;try{localStorage.setItem('obdP3',JSON.stringify(a))}catch(x){}
+ for(const k of a)NS[k]&&(NS[k].hv=0);drawP3();if(pat===3)applyPat()});
+drawP3();
 let mir=false;try{mir=localStorage.getItem('obdMir')==='on'}catch(e){}
 function showMir(){$('dash').classList.toggle('mir',mir);const b=$('bMir');b.setAttribute('aria-pressed',mir);b.textContent='左右を入れ替える：'+(mir?'ON':'OFF')}
 showMir();
