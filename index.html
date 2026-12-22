@@ -35,10 +35,11 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <main>
 
 <style>
-#dash{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:6px;height:100%}
+#dash{position:relative;touch-action:none;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:6px;height:100%}
 .cell{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;overflow:hidden}
 .cell svg{width:100%;height:100%;flex:1 1 0;min-height:0}
-#cSpd{grid-row:1/3;padding:6px}
+.slot{flex:1 1 0;min-height:0;width:100%;display:flex}.slot svg{flex:1 1 0}
+#cBig{grid-row:1/3;padding:6px}
 #cVolt{width:100%;border-top:1px solid var(--line);padding:6px 10px 2px;display:flex;align-items:center;gap:12px}
 .vbar{flex:1;min-width:0}
 .vval{white-space:nowrap}
@@ -49,20 +50,30 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 #vVolt{font-size:34px}#cVolt.warn #vVolt{color:var(--warn)}
 .u{font-size:14px;color:var(--sub);margin-left:3px}
 #cMil{gap:6px;text-align:center}
-#milIcon{font-size:30px;line-height:1}
-#milTxt{font-size:18px;font-weight:600}
+#milIcon{font-size:18px;line-height:1}
+#clk{flex:1 1 0;min-height:0;width:100%}
+.sg{stroke:var(--trk);transition:stroke .1s}.sg.on{stroke:var(--ink)}.cl{fill:var(--trk)}.cl.on{fill:var(--ink)}
+.mrow{display:flex;gap:6px;align-items:baseline;justify-content:center}
+#toast{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 18px;font-size:16px;opacity:0;pointer-events:none;transition:opacity .25s}
+#toast.show{opacity:1}
+#milTxt{font-size:15px;font-weight:600}
 #cMil.on #milIcon,#cMil.on #milTxt{color:var(--warn)}#cMil.off #milIcon,#cMil.off #milTxt{color:var(--ok)}
-@media (orientation:portrait){#dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}#cSpd{grid-row:auto;grid-column:1/3}}
+@media (orientation:portrait){#dash{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}#cBig{grid-row:auto;grid-column:1/3}}
 #stS{font-size:12px;color:var(--sub);min-height:1em}#stS.on{color:var(--ok)}#stS.err{color:var(--bad)}#stS.demo{color:var(--warn)}
 </style>
-<section id="dash" aria-label="メーター">
-<div class="cell" id="cSpd"><svg id="gSpd" viewBox="0 0 200 175"></svg>
+<section id="dash" aria-label="メーター" data-pat="1">
+<div class="cell" id="cBig"><div class="slot" id="sBig"></div>
 <div id="cVolt"><div class="vbar"><span class="lbl">バッテリー電圧</span><div id="bar" aria-hidden="true"><div id="barOff"></div></div><div class="vsc"><span>10</span><span>11</span><span>12</span><span>13</span><span>14</span><span>15</span></div></div><span class="vval"><span id="vVolt" class="num">--</span><span class="u">V</span></span></div></div>
-<div class="cell"><svg id="gRpm" viewBox="0 0 200 175"></svg></div>
-<div class="cell"><svg id="gBst" viewBox="0 0 200 175"></svg></div>
-<div class="cell"><svg id="gTmp" viewBox="0 0 200 175"></svg></div>
-<div class="cell" id="cMil"><div class="lbl">警告灯</div><div id="stS">未接続（「設定」から接続）</div><div id="milIcon" aria-hidden="true">⚠</div><div id="milTxt">--</div><div class="row" style="gap:6px;flex-wrap:wrap;justify-content:center"><button id="bDtc2">コードを読む</button><button id="bSet">設定</button></div></div>
+<div class="cell"><div class="slot" id="sA"></div></div>
+<div class="cell"><div class="slot" id="sB"></div></div>
+<div class="cell"><div class="slot" id="sC"></div></div>
+<div class="cell" id="cMil"><svg id="clk" viewBox="0 0 224 84" role="img" aria-label="時計"></svg>
+<div class="mrow"><span id="milIcon" aria-hidden="true">⚠</span><span class="lbl">警告灯</span><span id="milTxt">--</span></div>
+<div id="stS">未接続（「設定」から接続）</div>
+<div class="row" style="gap:6px;flex-wrap:wrap;justify-content:center"><button id="bDtc2">コードを読む</button><button id="bSet">設定</button></div></div>
+<div id="toast" aria-live="polite"></div>
 </section>
+<div id="hold" hidden><svg id="gSpd" viewBox="0 0 200 175"></svg><svg id="gRpm" viewBox="0 0 200 175"></svg><svg id="gBst" viewBox="0 0 200 175"></svg><svg id="gTmp" viewBox="0 0 200 175"></svg><svg id="gIat" viewBox="0 0 200 175"></svg><svg id="gOil" viewBox="0 0 200 175"></svg></div>
 
 <style>
 .dtc{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
@@ -177,6 +188,12 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <p id="updMsg" aria-live="polite" style="font-size:14px;margin:8px 0 0"></p>
 <p class="note">ふだんは保存してある版がすぐ開き、新しい版は裏で取ってきて次に開いたときに使います。すぐ新しくしたいときは、ネットにつながった状態でこのボタンを押してください。</p>
 </section>
+<section class="set" aria-label="この車が答えられる項目">
+<h2>この車が答えられる項目</h2>
+<div class="fonts"><button type="button" id="bSup">調べる</button></div>
+<div id="supList" style="font-size:14px;margin-top:8px"></div>
+<p class="note">車につないだときにも自動で調べます。メーターの切り替え（パターン1・2）は、メーター画面を左右にスワイプしてください。</p>
+</section>
 <section class="dtc" id="dtc" aria-label="エラーコード">
 <h2>エラーコード（警告灯の理由）</h2>
 <p id="mil" class="note">接続後に「読み取る」を押してください。</p>
@@ -200,9 +217,15 @@ const fails={},enc=new TextEncoder(),dec=new TextDecoder();
 const GA={
  gSpd:{n:'スピード',u:'km/h',min:0,max:180,step:20,lab:1,red:null,f:v=>Math.round(v)},
  gRpm:{n:'回転数',u:'×1000 rpm',min:0,max:9,step:1,lab:1,red:7.7,f:v=>(v).toFixed(1)},
- gBst:{n:'ブースト',u:'kg/cm²',min:-1,max:1.5,step:0.5,lab:1,red:0.9,zero:true,f:v=>(v>0?'+':'')+v.toFixed(2)},
- gTmp:{n:'水温',u:'℃',min:40,max:130,step:30,lab:1,red:110,f:v=>Math.round(v)}
+ gBst:{n:'ブースト',u:'kg/cm²',min:-1,max:1.5,step:0.5,lab:1,red:0.9,zero:true,vs:25,f:v=>(v>0?'+':'')+v.toFixed(2)},
+ gTmp:{n:'水温',u:'℃',min:40,max:130,step:30,lab:1,red:110,f:v=>Math.round(v)},
+ gIat:{n:'吸気温',u:'℃',min:0,max:100,step:20,lab:1,red:60,f:v=>Math.round(v)},
+ gOil:{n:'油温',u:'℃',min:40,max:160,step:30,lab:1,red:130,f:v=>Math.round(v)}
 };
+var pat=1,logoOK=false;try{if(localStorage.getItem('obdPat')==='2')pat=2}catch(e){}
+const PATS={1:['gSpd','gRpm','gBst','gTmp'],2:['gBst','gTmp','gOil','gIat']};
+const bigId=()=>PATS[pat][0];
+const NA={};
 const A0=-225,A1=45,C=100,CY=100,GK=5;
 const ang=(g,v)=>A0+(Math.min(g.max,Math.max(g.min,v))-g.min)/(g.max-g.min)*(A1-A0);
 const pt=(a,r)=>[(C+r*Math.cos(a*Math.PI/180)).toFixed(1),(CY+r*Math.sin(a*Math.PI/180)).toFixed(1)];
@@ -223,11 +246,19 @@ function build(id){
  for(let k=1;k<=GK;k++)s+=`<line id="${id}G${k}" class="gh" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg)"/>`;
  s+=`<line id="${id}N" x1="${C}" y1="${CY}" x2="${C+78}" y2="${CY}" class="nd" stroke-width="4" stroke-linecap="round" style="transform-origin:${C}px ${CY}px;transform:rotate(${A0}deg)"/>`;
  s+=`<circle cx="${C}" cy="${CY}" r="7" class="hub"/>`;
- s+=`<text id="${id}V" x="${C}" y="142" text-anchor="middle" class="val gf" data-s="30" font-size="30" font-weight="600">--</text>`;
+ s+=`<text id="${id}V" x="${C}" y="142" text-anchor="middle" class="val gf" data-s="${g.vs||30}" font-size="${g.vs||30}" font-weight="600">--</text>`;
  s+=`<text x="${C}" y="158" text-anchor="middle" font-size="11" class="un">${g.u}</text><text x="${C}" y="174" text-anchor="middle" font-size="13" class="nm">${g.n}</text>`;
  const el=$(id);el.innerHTML=s;el.setAttribute('role','img');el.setAttribute('aria-label',g.n);
+ if(logoOK&&id===bigId())setLogo();
+ if(NA[id])setNA(id);
 }
+function setNA(id){NA[id]=1;const t=$(id+'V');if(t){t.textContent='非対応';t.setAttribute('font-size','24')}}
 for(const id in GA)build(id);
+function applyPat(){
+ const ids=PATS[pat];['sBig','sA','sB','sC'].forEach((sl,i)=>$(sl).append($(ids[i])));
+ for(const id in GA)if(!ids.includes(id))$('hold').append($(id));
+ $('dash').dataset.pat=pat;if(logoOK)setLogo();if(pat===2&&logoOK)stopChime();kick();
+}
 const NS={};let rafOn=false,lastF=0;
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SM=[['反応重視',0.5],['標準',1],['なめらか',1.6]];
@@ -254,7 +285,7 @@ function setG(id,v){
  if(v!=null){const dt=now-st.last;if(st.last&&dt>30&&dt<3000)st.iv=st.iv*0.7+dt*0.3;st.last=now}
  st.from=rampAt(st,now);st.to=v==null?g.min:clampG(g,v);st.t0=now;
  if(v==null){st.ax=null;st.at=null}else abUpdate(st,g,clampG(g,v),now);
- if(v==null){t.textContent='--';n.classList.remove('hot');t.classList.remove('hot')}
+ if(v==null){t.textContent=NA[id]?'非対応':'--';n.classList.remove('hot');t.classList.remove('hot')}
  else{t.textContent=g.f(v);const hot=g.red!=null&&v>=g.red;n.classList.toggle('hot',hot);t.classList.toggle('hot',hot)}
  kick();
 }
@@ -337,8 +368,9 @@ let mTxt='',mFont='Rajdhani',mSize=17;
 try{mTxt=localStorage.getItem('obdTxt')||'';const z=+localStorage.getItem('obdSize');if(SIZES.some(x=>x[1]===z))mSize=z;const f=localStorage.getItem('obdFont');if(FONTS.some(x=>x[1]===f))mFont=f}catch(e){}
 $('mTxt').value=mTxt;
 function setLogo(){
- let t=$('gSpdT');
- if(!t){t=document.createElementNS('http://www.w3.org/2000/svg','text');t.id='gSpdT';t.setAttribute('x',C);t.setAttribute('y',80);t.setAttribute('text-anchor','middle');t.setAttribute('class','lg');$('gSpd').insertBefore(t,$('gSpdN'))}
+ let t=$('logoT');const big=bigId();
+ if(!t){t=document.createElementNS('http://www.w3.org/2000/svg','text');t.id='logoT';t.setAttribute('x',C);t.setAttribute('y',80);t.setAttribute('text-anchor','middle');t.setAttribute('class','lg')}
+ if(t.parentNode!==$(big))$(big).insertBefore(t,$(big+'G1')||$(big+'N'));
  t.textContent=mTxt;t.setAttribute('font-size',mSize);t.setAttribute('font-family',"'"+mFont+"',sans-serif");t.removeAttribute('textLength');
  const fit=()=>{t.removeAttribute('textLength');try{if(t.getComputedTextLength()>66){t.setAttribute('textLength',66);t.setAttribute('lengthAdjust','spacingAndGlyphs')}}catch(e){}};
  fit();document.fonts?.load(mSize+"px '"+mFont+"'",mTxt||'A').then(fit,()=>{});
@@ -367,7 +399,7 @@ applyMode();setInterval(applyMode,60000);
 $('sizes').innerHTML=SIZES.map(([n,z])=>`<button type="button" data-z="${z}" aria-pressed="false">${n}</button>`).join('');
 $('sizes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mSize=+b.dataset.z;try{localStorage.setItem('obdSize',mSize)}catch(e){}setLogo()});
 $('mTxt').addEventListener('input',e=>{mTxt=e.target.value.slice(0,12);try{localStorage.setItem('obdTxt',mTxt)}catch(e){}setLogo()});
-setLogo();
+logoOK=true;applyPat();
 document.fonts?.ready.then(setLogo);
 function setMark(){
  let m=$('gSpdM');
@@ -412,6 +444,35 @@ async function probe(){
  if(m['0D']&&m['0C']){qmode='multi';sfx='';return}
  qmode='single';
  const r=(await send('010D1',3000)).toUpperCase();sfx=(/41\s*0D/.test(r)&&!/\?/.test(r))?'1':'';
+}
+let SUP=null;
+const PIDN={0x01:'警告灯・診断の状態',0x03:'燃料系の状態',0x12:'二次空気の状態',0x13:'O2センサーの配置',0x1D:'O2センサーの配置',0x1E:'補助入力の状態',0x30:'エラー消去後の暖機回数',0x41:'この運転中の診断状態',0x04:'エンジン負荷',0x05:'水温',0x06:'燃料補正（短期）',0x07:'燃料補正（長期）',0x0A:'燃圧',0x0B:'吸気圧（ブースト）',0x0C:'回転数',0x0D:'スピード',0x0E:'点火時期',0x0F:'吸気温',0x10:'エアフロ（吸入空気量）',0x11:'スロットル開度',0x1C:'OBDの規格',0x1F:'エンジン始動からの時間',0x21:'警告灯点灯後の走行距離',0x23:'燃圧（高圧）',0x2C:'EGR指令',0x2F:'燃料の残量',0x31:'エラー消去後の走行距離',0x33:'大気圧',0x3C:'触媒の温度',0x42:'コンピューターの電圧',0x43:'エンジン負荷（絶対）',0x44:'空燃比の目標',0x45:'スロットル開度（相対）',0x46:'外気温',0x47:'スロットル開度B',0x49:'アクセル開度D',0x4A:'アクセル開度E',0x4C:'スロットル指令',0x51:'燃料の種類',0x5C:'油温',0x5E:'燃料消費量'};
+async function readSupported(){
+ const set=new Set();
+ for(let base=0;base<=0xC0;base+=0x20){
+  const key='41'+base.toString(16).toUpperCase().padStart(2,'0');
+  const r=(await send('01'+key.slice(2),3000)).toUpperCase();
+  let got=false,next=false;
+  for(const line of r.split(/[\r\n]+/)){
+   const h=line.replace(/[^0-9A-F]/g,''),i=h.indexOf(key);if(i<0||h.length<i+12)continue;
+   const v=parseInt(h.substr(i+4,8),16);if(isNaN(v))continue;got=true;
+   for(let b=0;b<32;b++)if(v&(2**(31-b)))set.add(base+b+1);
+   if(v&1)next=true;
+  }
+  if(!got||!next)break;
+ }
+ SUP=set.size?set:null;
+ if(SUP){if(!SUP.has(0x5C))setNA('gOil');if(!SUP.has(0x0F))setNA('gIat')}
+ showSup();
+}
+function showSup(){
+ const el=$('supList');if(!el)return;
+ if(!SUP){el.textContent='まだ調べていません（車につないでから「調べる」を押してください）';return}
+ const names=[...SUP].sort((a,b)=>a-b).filter(p=>p%0x20!==0).map(p=>PIDN[p]||((p>=0x14&&p<=0x1B)||(p>=0x24&&p<=0x2B)||(p>=0x34&&p<=0x3B)?'O2センサー（'+p.toString(16).toUpperCase()+'）':null)||('その他（番号 '+p.toString(16).toUpperCase().padStart(2,'0')+'）'));
+ el.textContent='';const ul=document.createElement('ul');ul.style.cssText='margin:6px 0 0;padding-left:1.2em;columns:2;column-gap:16px';
+ for(const n of names){const li=document.createElement('li');li.textContent=n;ul.append(li)}
+ el.append(ul);
+ const o=document.createElement('p');o.className='note';o.textContent='油温：'+(SUP.has(0x5C)?'対応しています':'非対応')+'／吸気温：'+(SUP.has(0x0F)?'対応しています':'非対応');el.append(o);
 }
 async function pid(cmd,sfx){
  if((fails[cmd]||0)>=3)return null;
@@ -462,6 +523,7 @@ async function link(d){
  const b=await pid('0133');if(b&&b[0]>60)baro=b[0];
  for(const k in fails)delete fails[k];
  await send('ATAT1');await probe();
+ await readSupported();
  try{lock=await navigator.wakeLock?.request('screen')}catch(e){}
  status('接続中','on');closePanel();say('');sweepNow();
  $('mil').textContent='「読み取る」を押すとエラーコードを調べます。';
@@ -526,6 +588,17 @@ async function loop(){
  running=true;let n=0;const id=++loopId;
  while(running&&id===loopId){
   if(busy){await new Promise(r=>setTimeout(r,200));continue}
+  if(pat===2){
+   const mp=await pid('010B',sfx);setG('gBst',mp?(mp[0]-baro)/98.0665:null);
+   if(n%8===0){
+    const c=await pid('0105');setG('gTmp',c?c[0]-40:null);
+    if(!NA.gIat){const ia=await pid('010F');if(ia)setG('gIat',ia[0]-40);else if((fails['010F']||0)>=3){setNA('gIat');setG('gIat',null)}}
+    if(!NA.gOil){const o=await pid('015C');if(o)setG('gOil',o[0]-40);else if((fails['015C']||0)>=3){setNA('gOil');setG('gOil',null)}}
+    const r=await send('ATRV'),mv=r.match(/(\d+(\.\d+)?)\s*V/i);setVolt(mv?parseFloat(mv[1]):null);
+    const m=await pid('0101');setMil(m?!!(m[0]&0x80):null);
+   }
+   n++;await new Promise(r=>setTimeout(r,30));continue;
+  }
   let sp,rp,mp;
   if(qmode==='multi'){
    const m=parseMulti(await send('010D0C0B'));sp=m['0D']||null;rp=m['0C']||null;mp=m['0B']||null;
@@ -584,7 +657,7 @@ function demo(){
  let t=0;
  sweepNow();
  demoT=setInterval(()=>{t+=0.3;const thr=(Math.sin(t/2)+1)/2;
-  const spd=60+50*Math.sin(t/6);setG('gSpd',spd);checkSpeed(spd);setG('gRpm',1.2+thr*6.8);setG('gBst',-0.65+thr*1.6);setG('gTmp',86+3*Math.sin(t/10));setVolt(14.1+0.1*Math.sin(t));setMil(false)},300);
+  const spd=60+50*Math.sin(t/6);setG('gSpd',spd);if(pat===1)checkSpeed(spd);setG('gIat',32+6*Math.sin(t/7));setG('gOil',98+6*Math.sin(t/9));setG('gRpm',1.2+thr*6.8);setG('gBst',-0.65+thr*1.6);setG('gTmp',86+3*Math.sin(t/10));setVolt(14.1+0.1*Math.sin(t));setMil(false)},300);
 }
 function stopDemo(){if(!demoT)return;clearInterval(demoT);stopChime();demoT=null;$('demoTag').style.display='none';$('bDemo').textContent='デモ表示';status('未接続');for(const id in GA)setG(id,null);setVolt(null);setMil(null)}
 function off(){userOff=true;stopDemo();stopChime();running=false;try{lock?.release()}catch(e){}lock=null;if(dev?.gatt.connected)dev.gatt.disconnect();status('未接続')}
@@ -606,7 +679,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.21-13';
+const APP_VER='2026.12.22-1';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -640,6 +713,31 @@ $('smR').addEventListener('input',e=>{smK=Math.round(parseFloat(e.target.value)*
 showAuto();
 $('bAuto').addEventListener('click',()=>{autoOn=!autoOn;try{localStorage.setItem('obdAuto',autoOn?'on':'off')}catch(e){}showAuto()});
 setTimeout(autoConnect,300);
+{
+ const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+ const w=36,h=64,t=7,y=10;let sv='<g transform="skewX(-6) translate(8 0)">';
+ [6,54,126,174].forEach((x,i)=>{const P={a:[x+t,y,x+w-t,y],b:[x+w,y+t,x+w,y+h/2-t/2],c:[x+w,y+h/2+t/2,x+w,y+h-t],d:[x+t,y+h,x+w-t,y+h],e:[x,y+h/2+t/2,x,y+h-t],f:[x,y+t,x,y+h/2-t/2],g:[x+t,y+h/2,x+w-t,y+h/2]};for(const k in P){const p=P[k];sv+=`<line id="d${i}${k}" class="sg" x1="${p[0]}" y1="${p[1]}" x2="${p[2]}" y2="${p[3]}" stroke-width="${t}" stroke-linecap="round"/>`}});
+ sv+=`<circle class="cl" id="col1" cx="111" cy="${y+18}" r="4.5"/><circle class="cl" id="col2" cx="107" cy="${y+46}" r="4.5"/></g>`;
+ $('clk').innerHTML=sv;
+ let last='';
+ const tick=()=>{const d=new Date(),hm=String(d.getHours()).padStart(2,'0')+String(d.getMinutes()).padStart(2,'0');
+  if(hm!==last){last=hm;for(let i=0;i<4;i++)for(const k of 'abcdefg')$('d'+i+k).classList.toggle('on',SEG[hm[i]].includes(k));$('clk').setAttribute('aria-label','時計 '+hm.slice(0,2)+'時'+hm.slice(2)+'分')}
+  const on=d.getMilliseconds()<500;$('col1').classList.toggle('on',on);$('col2').classList.toggle('on',on);
+  setTimeout(tick,(on?500:1000)-d.getMilliseconds()+5)};
+ tick();
+}
+{
+ let sx=0,sy=0,st=0,ok=false;
+ $('dash').addEventListener('pointerdown',e=>{ok=!e.target.closest('button');sx=e.clientX;sy=e.clientY;st=performance.now()});
+ $('dash').addEventListener('pointerup',e=>{if(!ok)return;ok=false;const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.abs(dx)>70&&Math.abs(dx)>2*Math.abs(dy)&&performance.now()-st<900)switchPat()});
+}
+function switchPat(){
+ pat=pat===1?2:1;try{localStorage.setItem('obdPat',pat)}catch(e){}
+ applyPat();
+ const t=$('toast');t.textContent=pat===1?'パターン1：スピード・回転数・ブースト・水温':'パターン2：ブースト・水温・油温・吸気温';t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),1400);
+}
+$('bSup').addEventListener('click',async()=>{if(!tx||!dev?.gatt.connected){$('supList').textContent='先に車につないでください。';return}busy=true;$('supList').textContent='調べています…';await sleep(400);await readSupported();busy=false});
+showSup();
 $('bCon').addEventListener('click',connect);
 $('kLim').addEventListener('input',e=>{
  const raw=e.target.value.trim(),v=Number(raw);
