@@ -38,7 +38,7 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 <main>
 
 <style>
-#dash{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'big a b' 'big c m';gap:6px;height:100%}
+#dash{transition:transform 1.5s ease;position:relative;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);grid-template-areas:'big a b' 'big c m';gap:6px;height:100%}
 #dash.mir{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.35fr);grid-template-areas:'b a big' 'm c big'}
 #cA{grid-area:a}#cB{grid-area:b}#cC{grid-area:c}#cMil{grid-area:m}
 .cell{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px;overflow:hidden}
@@ -168,6 +168,12 @@ button.main{background:var(--acc);color:var(--bg);border-color:var(--acc);font-w
 #p3list button[aria-pressed=true]{border-color:var(--warn);color:var(--warn)}
 #p3list button:disabled{opacity:.4}
 </style>
+<section class="set" aria-label="焼き付き防止">
+<h2>画面の焼き付き防止</h2>
+<p class="lbl" style="margin:0">メーター画面を少しずつ動かす間隔（タップで選ぶ）</p>
+<div class="fonts" id="shiftOpt"></div>
+<p class="note">選んだ間隔ごとに、メーター画面全体を数ピクセルだけゆっくりずらします。同じ場所がずっと光り続けるのを防ぎます（有機ELの画面で効果があります）。動きはごくわずかなので、走行中に気になることはほとんどありません。</p>
+</section>
 <section class="set" aria-label="画面の左右">
 <h2>画面の左右</h2>
 <div class="fonts"><button type="button" id="bMir" aria-pressed="false">左右を入れ替える：OFF</button></div>
@@ -790,7 +796,7 @@ function redInput(id,lo,hi,int,label,unit,apply){
 }
 redInput('rRpm',3000,12000,true,()=>redRpm,'回転',v=>{redRpm=v;try{localStorage.setItem('obdRedRpm',v)}catch(e){}});
 redInput('rBst',0.1,3,false,()=>redBst,'kg/cm²',v=>{redBst=Math.round(v*100)/100;try{localStorage.setItem('obdRedBst',redBst)}catch(e){}});
-const APP_VER='2026.12.24-1';
+const APP_VER='2026.12.25-1';
 $('ver').textContent=APP_VER;
 if('caches'in window&&/github\.io$/.test(location.hostname))$('updSec').hidden=false;
 $('bUpd').addEventListener('click',async()=>{
@@ -857,6 +863,14 @@ function switchPat(dir){
 }
 $('bSup').addEventListener('click',async()=>{if(!tx||!dev?.gatt.connected){$('supList').textContent='先に車につないでください。';return}busy=true;$('supList').textContent='調べています…';await sleep(400);await readSupported();busy=false});
 showSup();showAcc();
+const SHO=[['しない',0],['5秒ごと',5],['10秒ごと',10]];
+let shiftSec=10,shiftI=0,shiftT=null;try{const v=localStorage.getItem('obdShift');if(v!==null&&SHO.some(x=>String(x[1])===v))shiftSec=+v}catch(e){}
+const SHP=[[0,0],[2,1],[3,-1],[1,-3],[-2,-2],[-3,1],[-1,3],[2,3]];
+function runShift(){clearInterval(shiftT);if(!shiftSec||calm){$('dash').style.transform='';return}
+ shiftT=setInterval(()=>{shiftI=(shiftI+1)%SHP.length;const[x,y]=SHP[shiftI];$('dash').style.transform=`translate(${x}px,${y}px)`},shiftSec*1000)}
+$('shiftOpt').innerHTML=SHO.map(([n,v])=>`<button type="button" data-v="${v}" aria-pressed="${v===shiftSec}">${n}</button>`).join('');
+$('shiftOpt').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;shiftSec=+b.dataset.v;try{localStorage.setItem('obdShift',shiftSec)}catch(x){}for(const c of $('shiftOpt').children)c.setAttribute('aria-pressed',+c.dataset.v===shiftSec);runShift()});
+runShift();
 let p3sel=0;
 function drawP3(){
  const L=['大きい枠','右上の左','右上の右','右下の左'],a=PATS[3];
